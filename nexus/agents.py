@@ -23,7 +23,7 @@ won = lambda x: f"{x:,.0f}원"
 
 def rep(aid, now, summary, view=None, evidence=(), sources=(), limits=(), status="ok"):
     n = INFO[aid]
-    return {"id": aid, "no": n[0], "name": n[1], "role": n[2], "kind": n[3], "method": n[4], "every": n[6], "status": status, "ts": now, "next": now + n[5],
+    return {"id": aid, "no": n[0], "name": n[1], "role": n[2], "kind": n[3], "method": n[4], "every": n[6], "status": status, "ts": now, "next": now + (600 if status == "error" else n[5]),
             "view": view, "view_label": VIEW[view], "summary": summary, "evidence": [list(e) for e in evidence], "sources": list(sources), "limits": list(limits)}
 
 

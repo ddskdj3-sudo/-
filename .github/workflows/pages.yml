@@ -18,8 +18,9 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           cat > web/config.js <<EOF
-          window.CFG={data:"https://raw.githubusercontent.com/$GITHUB_REPOSITORY/state/data.json",every:60,live:true,late:5400,stopUrl:"https://github.com/$GITHUB_REPOSITORY/actions/workflows/emergency-stop.yml"};
+          window.CFG={repo:"$GITHUB_REPOSITORY",data:"https://raw.githubusercontent.com/$GITHUB_REPOSITORY/state/data.json",every:60,live:true};
           EOF
+          sed -i "s/__V__/${GITHUB_SHA::8}/g" web/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: web }

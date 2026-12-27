@@ -257,8 +257,8 @@ class Hub:
         add("telegram", "텔레그램 봇", "off" if not self.bot.on else "ok" if h and h["ok"] else "bad", h["ts"] if h and self.bot.on else None,
             "연결 정보를 등록해야 합니다" if not self.bot.tok else "사용자 ID를 등록해야 합니다" if not self.bot.uid else "정상 연결" if h and h["ok"] else f"연결 실패 {h['err'] if h else ''}")
         rel = self.reliability()
-        add("cloud", "자동 실행", "bad" if not rel["auto"] else "warn" if now - rel["last_auto"] > 3600 or rel["gap"] > 5400 else "ok", rel["last_auto"],
-            "24시간 동안 자동 실행 기록이 없습니다" if not rel["auto"] else f"24시간 자동 실행 {rel['auto']}회, 최대 공백 {rel['gap'] / 60:.0f}분")
+        add("cloud", "자동 실행", "bad" if not rel["auto"] else "warn" if now - rel["last_auto"] > 3600 or rel["gap"] > 5400 or rel["auto"] < 4 and self.db.one("SELECT COUNT(*) FROM runs WHERE trigger IN('schedule','cloudflare','server')") < 4 else "ok", rel["last_auto"],
+            "24시간 동안 자동 실행 기록이 없습니다" if not rel["auto"] else f"24시간 자동 실행 {rel['auto']}회, 최대 공백 {rel['gap'] / 60:.0f}분" + (", 안정성 관찰 중" if rel["auto"] < 4 else ""))
         return out
 
     # ── 보고와 알림 ───────────────────────────────────

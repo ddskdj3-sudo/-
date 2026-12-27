@@ -1,9 +1,20 @@
-# 비트코인 AI 모의투자
+# NEXUS AI 비트코인 모의투자
 
 업비트 KRW-BTC 공개 시세로 가상 원금 50만 원을 30일 동안 운용하는 **모의투자** 시스템입니다.
 실제 주문 기능이 없습니다. API 키, 계좌, 로그인을 사용하는 코드도 없으며 테스트가 이를 검사합니다.
 
 "AI"는 정해진 규칙으로 판단하는 자동 전략을 뜻합니다. 실행 중에 언어 모델을 호출하지 않습니다.
+
+대시보드: https://ddskdj3-sudo.github.io/-/ · 직접 설정할 일: [docs/설정가이드.md](docs/설정가이드.md)
+
+## 계좌 두 개
+
+| 계좌 | 전략 | 원장 |
+|---|---|---|
+| 기존 전략(비교 기준) | v1 저항선 돌파. 시작 후 바꾸지 않음 | `trader.db` |
+| 멀티 에이전트(실험) | m1 투표 방식. 별도 가상 50만 원 | `multi.db` |
+
+에이전트 9개는 모두 규칙, 통계, 공개 자료 수집으로 동작합니다. 언어 모델은 쓰지 않습니다. GitHub의 무료 모델 서비스가 2026년 7월에 종료됐고, 다른 API는 결제 위험이 있어 연결하지 않았습니다.
 
 ## 구조
 
@@ -13,6 +24,7 @@
 | `trader/engine.py` | 실시간 엔진. 데이터 검증, 가상 체결, 중복 방지, 복구 |
 | `trader/store.py` | SQLite. 추가만 가능한 기록과 해시 연결 |
 | `trader/report.py` | 매일 22시(KST) 한국어 보고서 |
+| `nexus/` | 에이전트, 회의, 텔레그램, 보고서, 비용 감시. 실패해도 기존 엔진에 영향 없음 |
 | `web/` | 대시보드 |
 | `strategies/` | 전략 버전. 쓰던 버전을 고치면 엔진이 실행을 거부하므로 새 번호로 추가 |
 | `research/` | 백테스트, 전략 선택, 재생 검증과 결과 |
@@ -53,12 +65,15 @@ Python 3.12 이상 설치 후 `ops/run-windows.bat` 실행, http://127.0.0.1:878
 **두 곳에서 동시에 실행하면 서로 다른 실험이 됩니다. 한 곳만 사용하세요.**
 
 ## 긴급 정지
-대시보드의 긴급 정지 버튼 또는 Actions → `긴급 정지` → `stop`. 새 매매를 멈추고 보유분을 현재 호가로 가상 매도합니다.
+대시보드, 텔레그램 `/stop`, 또는 Actions → `긴급 정지`에서 실행합니다.
+- `stop`: 새 매매를 멈추고 보유분을 현재 호가로 가상 매도
+- `pause`: 새 판단만 멈추고 보유분 유지(비상 손절은 작동)
+- `resume`: 재개
 
 ## 테스트
 ```
 pip install pytest
-python -m pytest -q tests && bash tests/test_ops.sh
+python -m pytest -q tests && bash tests/test_ops.sh && node tests/test_worker.mjs
 python research/select_strategy.py     # 전략 선택 재현
 python research/replay.py 180 out.json # 실제 엔진으로 과거 재생
 ```

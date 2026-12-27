@@ -19,7 +19,7 @@ put() { local b; b=$(git hash-object -w "$2"); git update-index --add --cacheinf
 export GIT_AUTHOR_NAME=paper-trader GIT_AUTHOR_EMAIL=paper-trader@users.noreply.github.com GIT_COMMITTER_NAME=paper-trader GIT_COMMITTER_EMAIL=paper-trader@users.noreply.github.com
 export GIT_INDEX_FILE; GIT_INDEX_FILE=$(mktemp -u)
 for f in $FILES; do if [ -s "state/$f" ]; then put "$f" "state/$f"; fi; done
-for f in data.json meetings.json; do if [ -s "out/$f" ]; then put "$f" "out/$f"; fi; done
+for f in data.json meetings.json heartbeat.json; do if [ -s "out/$f" ]; then put "$f" "out/$f"; fi; done
 C=$(git commit-tree "$(git write-tree)" -m "state $(date -u +%FT%TZ)")
 git push -q --force-with-lease="refs/heads/state:$S" origin "$C:refs/heads/state"
 GIT_INDEX_FILE=$(mktemp -u); n=0

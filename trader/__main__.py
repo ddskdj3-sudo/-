@@ -61,6 +61,7 @@ def main():
         if a.out:
             write(a.out, hub.export())
             write(os.path.join(os.path.dirname(a.out), "meetings.json"), hub.meetings())
+            write(os.path.join(os.path.dirname(a.out), "heartbeat.json"), {"last_run": hub.db.one("SELECT MAX(ts) FROM runs"), "result": r})
         if a.records:
             records(hub, a.records)
         sys.exit(1 if r == "error" else 0)

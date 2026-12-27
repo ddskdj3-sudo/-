@@ -290,7 +290,9 @@ def test_cost_never_zero_when_unknown(tmp_path, monkeypatch):
 def test_status_not_falsely_ok(tmp_path):
     h, m = hub(tmp_path); H = lambda: {x["id"]: x["state"] for x in h.health()}
     h.run("manual"); assert H()["cloud"] == "bad" and H()["telegram"] == "off" and H()["engine"] == "ok"
-    h.run("cloudflare"); assert H()["cloud"] == "ok"
+    h.run("cloudflare"); assert H()["cloud"] == "warn"   # 자동 실행 1회만으로 정상이라 하지 않는다
+    for _ in range(3): h.run("cloudflare")
+    assert H()["cloud"] == "ok"
     ob = m.orderbook
     def boom(): raise DataError("연결 실패")
     m.orderbook = boom; m.t += 900; h.run("cloudflare"); assert H()["market"] == "bad"
