@@ -1,0 +1,35 @@
+{
+ "train": {
+  "ret": 0.3841,
+  "mdd": 0.3451,
+  "sharpe": 0.6428,
+  "trades": 63,
+  "fees": 21671.9116,
+  "exposure": 0.4753,
+  "win": 0.2857,
+  "hold_ret": -0.229,
+  "hold_mdd": 0.7478
+ },
+ "valid": {
+  "ret": 0.8239,
+  "mdd": 0.2067,
+  "sharpe": 1.6983,
+  "trades": 35,
+  "fees": 21762.9839,
+  "exposure": 0.5695,
+  "win": 0.3429,
+  "hold_ret": 1.5523,
+  "hold_mdd": 0.3031
+ },
+ "test": {
+  "ret": 0.0583,
+  "mdd": 0.1911,
+  "sharpe": 0.3007,
+  "trades": 33,
+  "fees": 15464.5142,
+  "exposure": 0.408,
+  "win": 0.3333,
+  "hold_ret": -0.5438,
+  "hold_mdd": 0.6734
+ }
+}

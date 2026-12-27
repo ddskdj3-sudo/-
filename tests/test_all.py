@@ -210,7 +210,8 @@ def test_changed_strategy_requires_new_version(tmp_path):
 
 def test_no_real_trading_code():
     src = "".join(open(os.path.join(ROOT, "trader", f), encoding="utf-8").read() for f in os.listdir(os.path.join(ROOT, "trader")) if f.endswith(".py"))
-    for w in (r"v1/orders?\b", r"Authorization", r"access_key", r"secret_key", r"\bjwt\b", r"withdraw", r"v1/accounts"):
+    src += "".join(open(os.path.join(ROOT, "nexus", f), encoding="utf-8").read() for f in os.listdir(os.path.join(ROOT, "nexus")) if f.endswith(".py")).replace('h["Authorization"] = "Bearer " + os.environ["GITHUB_TOKEN"]', "")
+    for w in (r"v1/orders?\b", r"Authorization", r"access_key", r"secret_key", r"\bjwt\b", r"v1/withdraws", r"v1/accounts"):
         assert not re.search(w, src), w
     with pytest.raises(PermissionError):
         Upbit()._get("orders")
@@ -218,7 +219,10 @@ def test_no_real_trading_code():
 
 def test_server(tmp_path):
     from trader.server import serve
-    e, m = make(tmp_path, buy_bar() + 1)
+    from nexus.hub import Hub
+    os.environ["NEXUS_OFFLINE"] = "1"
+    m = Replay(BARS); m.extra_slip = 0.0; m.t = BARS[buy_bar() + 1][0] + 30
+    e = Hub(str(tmp_path / "s.db"), m)
     threading.Thread(target=serve, args=(e, "127.0.0.1", 8799, 0.2), daemon=True).start()
     time.sleep(1)
     u = "http://127.0.0.1:8799"

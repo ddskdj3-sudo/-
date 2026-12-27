@@ -1,0 +1,97 @@
+"""텔레그램: 허용된 사용자 1명의 개인 대화만 처리한다. 명령과 한국어 질문을 규칙으로 해석하고, 저장된 기록으로만 답한다."""
+import json, os, re, time, urllib.error, urllib.request, uuid
+
+API = "https://api.telegram.org/bot"
+COMMANDS = [("start", "시작"), ("status", "전체 시스템 상태"), ("balance", "현재 가상 자산"), ("profit", "누적 수익률"), ("today", "오늘 수익"), ("weekly", "주간 수익"),
+            ("monthly", "월간 수익"), ("chart", "자산 변화 그래프"), ("price", "현재 비트코인 가격"), ("agents", "에이전트별 분석 상태"), ("meeting", "최근 AI 회의 결과"),
+            ("news", "주요 글로벌 뉴스"), ("positions", "현재 보유 자산"), ("history", "최근 거래 기록"), ("risk", "위험도 분석"), ("strategy", "현재 매매 전략"), ("why", "최근 판단 이유"),
+            ("report", "종합 보고서"), ("cost", "운영 비용 및 무료 한도"), ("pause", "모의매매 일시 중지"), ("resume", "모의매매 재개"), ("stop", "긴급 정지")]
+
+# 위에서부터 검사한다. 중지·재개는 질문으로 오해하지 않도록 명령형 문장만 인정한다.
+INTENTS = [
+    ("stop", r"긴급 ?정지(해|시켜|하자|$)|(매매|거래|전부|다|당장) ?(멈춰|중단해|정지해)|다 팔아"), ("pause", r"일시 ?(중지|정지)(해|시켜|하자|$)|잠깐 ?(멈춰|쉬어)"),
+    ("resume", r"(재개|다시 ?시작)(해|시켜|하자|$)"),
+    ("loss", r"(손실|손해|마이너스|잃).*(원인|이유|왜|뭐)|왜.*(손실|손해|마이너스|잃|떨어졌)"), ("why", r"왜|이유|근거"),
+    ("cost", r"운영 ?비|비용|요금|한도|돈 ?나가"), ("status", r"서버|시스템|정상|돌아가|작동|살아"), ("agents", r"에이전트|분석가들|무슨 생각|의견"),
+    ("meeting", r"회의"), ("news", r"뉴스|소식|기사"), ("chart", r"그래프|차트"), ("history", r"(매매|거래) ?(기록|내역)|최근 ?(매매|거래)|뭐 ?샀|팔았"),
+    ("risk", r"위험|리스크|낙폭"), ("strategy", r"전략"), ("market", r"시장 ?상황|시황|장 ?어때|분위기"),
+    ("today", r"오늘.*(수익|벌|얼마|손익|퍼센트)|오늘 ?어때"), ("weekly", r"이번 ?주|주간|일주일"), ("monthly", r"이번 ?달|이달|월간|한 ?달"),
+    ("price", r"(비트코인|비트|btc).*(가격|얼마|시세)|시세|현재가"), ("positions", r"보유|갖고|가지고|몇 ?개"), ("profit", r"수익|벌었|손익|퍼센트|몇 ?프로"),
+    ("balance", r"자산|잔고|잔액|총액|얼마 ?(있|남)|현금"), ("report", r"보고서|요약|정리해"), ("start", r"도움|명령|뭐 ?할 ?수|안녕|사용법")]
+
+
+def intent(text):
+    t = text.strip().lower()
+    m = re.match(r"/([a-z]+)", t)
+    if m:
+        return m[1] if m[1] in dict(COMMANDS) else None
+    t = re.sub(r"[?!.~,]+", " ", t)
+    t = re.sub(r"\s+", " ", t).strip()
+    return next((n for n, p in INTENTS if re.search(p, t)), None)
+
+
+class Bot:
+    def __init__(self, db, now=time.time):
+        self.db, self.now = db, now
+        self.tok, self.uid = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip(), os.environ.get("TELEGRAM_USER_ID", "").strip()
+        self.on = bool(self.tok and self.uid)
+
+    def call(self, method, data=None, photo=None):
+        """실패해도 토큰이 들어 있는 주소는 절대 출력하지 않는다."""
+        if photo:
+            b = uuid.uuid4().hex
+            body = b"".join(f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode() for k, v in data.items())
+            body += f'--{b}\r\nContent-Disposition: form-data; name="photo"; filename="chart.png"\r\nContent-Type: image/png\r\n\r\n'.encode() + photo + f"\r\n--{b}--\r\n".encode()
+            ct = "multipart/form-data; boundary=" + b
+        else:
+            body, ct = json.dumps(data or {}).encode(), "application/json"
+        try:
+            with urllib.request.urlopen(urllib.request.Request(f"{API}{self.tok}/{method}", body, {"Content-Type": ct}), timeout=20) as r:
+                out = json.load(r)
+            self.db.set("tg_health", {"ts": self.now(), "ok": True, "err": None})
+            return out.get("result")
+        except (urllib.error.URLError, OSError, ValueError) as e:
+            err = f"HTTP {e.code}" if isinstance(e, urllib.error.HTTPError) else type(e).__name__
+            self.db.set("tg_health", {"ts": self.now(), "ok": False, "err": err})
+            return None
+
+    def send(self, text):
+        ok = True
+        for i in range(0, len(text), 3900):
+            ok = self.call("sendMessage", {"chat_id": self.uid, "text": text[i:i + 3900], "disable_web_page_preview": True}) is not None and ok
+        return ok
+
+    def once(self, key, text):
+        """같은 알림은 한 번만. 전송에 실패하면 다음 실행에서 다시 시도."""
+        if not self.on or self.db.one("SELECT 1 FROM sent WHERE k=?", key):
+            return False
+        if self.send(text):
+            self.db.db.execute("INSERT OR IGNORE INTO sent VALUES(?,?)", (key, self.now()))
+            return True
+        return False
+
+    def poll(self):
+        """새 메시지 [(update_id, 시각, 문장)]. 허용되지 않은 사용자의 메시지는 읽지 않고 버린다."""
+        if not self.tok:
+            return []
+        off = self.db.get("tg_offset", 0)
+        ups = self.call("getUpdates", {"offset": off, "timeout": 0, "limit": 30, "allowed_updates": ["message"]}) or []
+        out = []
+        for u in ups:
+            off = max(off, u["update_id"] + 1)
+            m = u.get("message") or {}
+            fr, chat = str((m.get("from") or {}).get("id", "")), m.get("chat") or {}
+            if chat.get("type") != "private":
+                continue
+            if not self.uid:   # 설정 1단계: 본인 ID를 알려주기만 한다
+                if (m.get("text") or "").startswith("/start"):
+                    self.call("sendMessage", {"chat_id": chat["id"], "text": f"회원님의 텔레그램 ID는 {fr} 입니다.\nGitHub 저장소의 Secrets에 TELEGRAM_USER_ID 이름으로 등록해 주세요."})
+                continue
+            if fr == self.uid and str(chat.get("id")) == self.uid and m.get("text"):
+                out.append((u["update_id"], m.get("date", 0), m["text"][:500]))
+        if ups:
+            self.db.set("tg_offset", off)
+        if self.on and not self.db.get("tg_menu"):
+            if self.call("setMyCommands", {"commands": [{"command": c, "description": d} for c, d in COMMANDS], "scope": {"type": "all_private_chats"}}):
+                self.db.set("tg_menu", 1)
+        return out[-15:]

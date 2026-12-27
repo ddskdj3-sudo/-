@@ -3,6 +3,12 @@ on:
   schedule:
     - cron: "4,19,34,49 * * * *"
   workflow_dispatch:
+    inputs:
+      source:
+        description: "실행한 곳(기록용)"
+        type: choice
+        options: [manual, cloudflare, control]
+        default: manual
 permissions:
   contents: write
 concurrency:
@@ -15,3 +21,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: bash ops/run.sh
+        env:
+          TRIGGER: ${{ github.event_name == 'schedule' && 'schedule' || inputs.source || 'manual' }}
+          GITHUB_TOKEN: ${{ github.token }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_USER_ID: ${{ secrets.TELEGRAM_USER_ID }}

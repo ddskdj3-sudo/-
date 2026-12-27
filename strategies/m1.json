@@ -1,0 +1,9 @@
+{
+  "version": "m1",
+  "name": "NEXUS 멀티 에이전트",
+  "created": "2026-12-27",
+  "summary": "기술·경제·뉴스·고래·심리 분석을 투표로 모읍니다. 기술 분석이 긍정이고 합계가 +2 이상이며 위험 관리자가 승인할 때만 매수합니다.",
+  "params": {"family": "multi", "weights": {"tech": 2, "macro": 1, "news": 1, "whale": 1, "senti": 1}, "enter": 2, "leave": -2, "atr_k": 4.5, "target_vol": 0.35, "hard_stop": 0.08},
+  "evidence": "research/results/multi_tech_only.json",
+  "change_note": "실험용 별도 계좌. 규칙은 시작 전에 고정했고 과거 성과에 맞춰 조정하지 않음. 뉴스와 거래소 유출입 투표는 과거 자료가 없어 백테스트하지 못함."
+}

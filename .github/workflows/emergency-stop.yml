@@ -3,9 +3,9 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: "stop = 매매 중지 및 보유분 가상 매도, resume = 재개"
+        description: "stop = 중지하고 보유분 가상 매도, pause = 보유분 유지하고 중지, resume = 재개"
         type: choice
-        options: [stop, resume]
+        options: [stop, pause, resume]
         default: stop
 permissions:
   contents: write
@@ -26,4 +26,4 @@ jobs:
           T=$(printf '100644 blob %s\tcontrol.json\n' "$B" | git mktree)
           C=$(git -c user.name=paper-trader -c user.email=paper-trader@users.noreply.github.com commit-tree "$T" -m "$ACTION")
           git push -f origin "$C:refs/heads/control"
-          gh workflow run trade.yml --ref "$GITHUB_REF_NAME"
+          gh workflow run trade.yml --ref "$GITHUB_REF_NAME" -f source=control

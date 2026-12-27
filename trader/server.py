@@ -3,27 +3,25 @@ import hmac, json, os, threading, time, uuid
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from . import config as C
-from .engine import Engine
-from .export import snapshot
-from .store import Store
 
 TOKEN = os.environ.get("CONTROL_TOKEN", "")
 
 
-def serve(eng, host, port, every=60):
+def serve(hub, host, port, every=60):
     if host not in ("127.0.0.1", "localhost") and not TOKEN:
         raise SystemExit("외부에 공개하려면 CONTROL_TOKEN 환경변수를 설정하세요(긴급 정지 버튼 보호).")
     lock, wake = threading.Lock(), threading.Event()
-    cache = {"b": b"{}"}
+    cache = {"b": b"{}", "m": b"[]"}
 
     def refresh():
-        cache["b"] = json.dumps({**snapshot(eng, "server"), "need_token": bool(TOKEN)}, ensure_ascii=False).encode()
+        cache["b"] = json.dumps({**hub.export("server"), "need_token": bool(TOKEN)}, ensure_ascii=False).encode()
+        cache["m"] = json.dumps(hub.meetings(), ensure_ascii=False).encode()
 
     def loop():
         while True:
             try:
                 with lock:
-                    eng.tick()
+                    hub.run("server")
                     refresh()
             except Exception as e:  # 오류는 DB에 기록됨. 다음 주기에 자동 재시도
                 print(time.strftime("%Y-%m-%d %H:%M:%S"), "오류:", repr(e), flush=True)
@@ -45,6 +43,8 @@ def serve(eng, host, port, every=60):
         def do_GET(self):
             if self.path.split("?")[0] == "/data.json":
                 return self._json(200, cache["b"])
+            if self.path.split("?")[0] == "/meetings.json":
+                return self._json(200, cache["m"])
             super().do_GET()
 
         def do_POST(self):
@@ -56,9 +56,9 @@ def serve(eng, host, port, every=60):
             try:
                 act = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 1000)))["action"]
                 with lock:
-                    eng.control(act, uuid.uuid4().hex)
+                    hub.control(act, uuid.uuid4().hex)
                     try:
-                        eng.tick()
+                        hub.run("server")
                     finally:
                         refresh()
             except (ValueError, KeyError, TypeError):

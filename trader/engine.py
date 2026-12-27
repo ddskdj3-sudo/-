@@ -22,15 +22,20 @@ class Engine:
             raise RuntimeError("거래 기록 해시가 맞지 않습니다. 기록이 변경됐을 수 있어 중단합니다.")
 
     # ── 상태 ─────────────────────────────────────────
+    def mode(self):
+        """마지막 사용자 명령: resume(정상) / pause(신규 판단만 중지) / stop(전량 매도 후 중지)"""
+        r = self.s.q("SELECT kind FROM events WHERE kind IN('stop','resume','pause') ORDER BY id DESC LIMIT 1")
+        return r[0]["kind"] if r else "resume"
+
     def halted(self):
-        r = self.s.q("SELECT kind FROM events WHERE kind IN('stop','resume') ORDER BY id DESC LIMIT 1")
-        return bool(r) and r[0]["kind"] == "stop"
+        return self.mode() == "stop"
 
     def control(self, action, cid, ts=None):
         """긴급 정지/재개. 같은 id는 한 번만 반영된다."""
-        if action not in ("stop", "resume"):
-            raise ValueError("stop 또는 resume만 가능합니다")
-        msg = "긴급 정지: 신규 매매 중단, 보유분은 가상 매도" if action == "stop" else "사용자가 가상매매를 재개함"
+        msg = {"stop": "긴급 정지: 신규 매매 중단, 보유분은 가상 매도", "resume": "사용자가 가상매매를 재개함",
+               "pause": "일시 중지: 새 판단을 멈추고 보유분은 유지(비상 손절만 작동)"}.get(action)
+        if not msg:
+            raise ValueError("stop, pause, resume만 가능합니다")
         self.s.event(ts or self.m.now(), "warn", action, msg, f"control:{cid}")
 
     def position(self):
@@ -177,7 +182,8 @@ class Engine:
             if pos and Q["bid"] <= S.hard_stop(pos, self.p):
                 self._sell(f"hardstop:{pos['id']}", now, pos, Q, [["비상 손절", True, f"매수가 대비 -{self.p['hard_stop']:.0%} 도달 (현재 매수호가 {S.won(Q['bid'])})"]])
                 pos = None
-            self._decide(now, pos, Q)
+            if self.mode() != "pause":
+                self._decide(now, pos, Q)
         self._snapshot(now, Q)
         self._reports(now)
         return "ok"
@@ -202,13 +208,16 @@ class Engine:
             s.event(now, "warn", "missed", f"중단으로 {n}개 봉의 판단을 건너뜀. 지난 시점으로 소급 거래하지 않음", f"missed:{bar}")
         bars = [tuple(r) for r in s.q("SELECT * FROM (SELECT ts,o,h,l,c,v FROM candles ORDER BY ts DESC LIMIT 1000) ORDER BY ts")]
         F = S.Features(bars)
-        act, frac, why = S.decide(F, len(F) - 1, pos, self.p)
+        act, frac, why = self.judge(F, len(F) - 1, pos, now, Q)
         if act == "BUY":
             if not self._buy(f"{self.st['version']}:{bar}:BUY", now, frac, Q, why):
                 act = "WAIT"
         elif act == "SELL":
             self._sell(f"{self.st['version']}:{bar}:SELL", now, pos, Q, why)
         s.add_decision(bar_ts=bar, ts=now, version=self.st["version"], action=act, price=Q["price"], reasons=json.dumps(why, ensure_ascii=False))
+
+    def judge(self, F, i, pos, now, Q):
+        return S.decide(F, i, pos, self.p)
 
     def _snapshot(self, now, Q):
         s = self.s
