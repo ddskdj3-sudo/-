@@ -40,7 +40,7 @@ class MultiEngine(Engine):
             r = self.reports.get(k)
             v[k] = r["view"] if r and now - r["ts"] <= age else None
         self.votes = v
-        ok, why = self.risk(self, F, i, now, Q)
+        ok, why = self.verdict = self.risk(self, F, i, now, Q)
         return rule(F, i, pos, self.p, v, ok, why)
 
 

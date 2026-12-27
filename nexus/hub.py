@@ -66,7 +66,7 @@ class Hub:
     # ── 실행 ─────────────────────────────────────────
     def run(self, trigger="manual"):
         t0, now, codes = time.time(), self.now(), []
-        self.client._m.clear(); self._cost = None
+        self.client._m.clear(); self.web.dead.clear(); self._cost = None
         prev = self.db.one("SELECT MAX(ts) FROM runs")
         msgs = self._safe("텔레그램 수신", self.bot.poll) or []
         for uid, _, text in msgs:
@@ -152,7 +152,7 @@ class Hub:
             if due(k):
                 r = self._safe(A.INFO[k][1], f)
                 self._save(r or A.rep(k, now, "분석 중 오류가 나서 이번 결과를 만들지 못했습니다.", None, status="error"))
-        F = self._features()
+        F, now = self._features(), self.now()   # 외부 자료를 받는 동안 시간이 흘렀으므로 다시 읽는다
         if not F:
             return
         if R.get("tech", {}).get("bar") != F.t[-1]:
@@ -201,17 +201,16 @@ class Hub:
             return
         d, R, now = d[0], self.reports(), self.now()
         why = json.loads(d["reasons"])
-        F = self._features()
-        try:
-            ok, rw = multi.risk_check(self.multi, F, len(F) - 1, now, self.bench._quote(now))
-        except DataError as e:
-            ok, rw = False, str(e)
+        ok, rw = self.multi.verdict
         c = A.ceo(now, d["action"], why, R, self.multi.votes, self.multi.p["weights"]); c["next"] = d["bar_ts"] + 2 * C.BAR
         self._save(c); R["ceo"] = c
         b = self.bench.s.q("SELECT * FROM decisions WHERE bar_ts=?", d["bar_ts"])
         final = {"action": d["action"], "summary": c["summary"], "reasons": why, "pro": c["pro"], "con": c["con"], "total": c["total"], "votes": self.multi.votes, "risk": {"ok": ok, "why": rw},
                  "next": d["bar_ts"] + 2 * C.BAR, "bench": {"action": b[0]["action"], "reasons": json.loads(b[0]["reasons"])} if b else None}
         slim = [{k: R[x][k] for k in ("id", "no", "name", "role", "kind", "status", "ts", "view", "view_label", "summary", "evidence", "sources", "limits")} for x in A.ORDER if x in R]
+        if "risk" in R:   # 회의에는 실제 매매에 적용된 심사 결과를 남긴다
+            R["risk"] = {**R["risk"], "status": "ok", "view": 0 if ok else -1, "view_label": A.VIEW[0 if ok else -1], "summary": ("신규 매수를 허용합니다. " if ok else "신규 매수를 거부합니다. ") + rw + "."}
+            slim = [{**x, **({k: R["risk"][k] for k in ("status", "view", "view_label", "summary")} if x["id"] == "risk" else {})} for x in slim]
         self.db.db.execute("INSERT INTO meetings VALUES(?,?,?)", (d["bar_ts"], now, json.dumps({"bar_ts": d["bar_ts"], "ts": now, "price": d["price"], "reports": slim, "final": final}, ensure_ascii=False)))
 
     # ── 상태 ─────────────────────────────────────────

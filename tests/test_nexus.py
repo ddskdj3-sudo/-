@@ -143,7 +143,7 @@ def test_stale_votes_ignored(tmp_path):
     h, m = hub(tmp_path); h.run()
     FakeWeb.down = {"http"}
     m.t += 4 * 14400 + 30; h.run()
-    assert h.multi.votes["macro"] is None and h.multi.votes["tech"] is not None
+    assert h.multi.votes["whale"] is None and h.multi.votes["news"] is None and h.multi.votes["macro"] == 1 and h.multi.votes["tech"] is not None
 
 
 def test_tech_vote_no_lookahead():
@@ -301,3 +301,28 @@ def test_nexus_db_corruption_keeps_trading(tmp_path):
     h, m = hub(tmp_path); h.run(); h.db.db.close()
     with open(tmp_path / "nexus.db", "r+b") as f: f.write(b"x" * 4000)
     h, m = hub(tmp_path); assert h.db.reset and h.run() == "ok" and h.bench.s.one("SELECT COUNT(*) FROM decisions") == 1
+
+
+def test_classification_and_incident_grouping(tmp_path):
+    assert "거래소 사고" not in A.classify("아르헨서 차량탈취 가담 9세 쌍둥이")[0] and "규제" not in A.classify("사회초년생에 종신보험 팔고 금감원 경고")[0]
+    h, m = hub(tmp_path); n = h.now()
+    FakeWeb.feeds = {"CoinDesk": rss([(n - 900, "Coinbase exploited for more than $80 million through bug", "https://a.com/1")]), "연합뉴스 경제": rss([(n - 800, "코인베이스 성탄절에 해킹당해 1천억원대 유출", "https://b.com/1")]),
+                     "블록미디어": rss([(n - 700, "엔비디아 수요 하락 전망", "https://c.com/1")])}
+    h.run(); R = {r["source"]: r for r in h.db.q("SELECT * FROM news")}
+    assert R["CoinDesk"]["also"] == "연합뉴스 경제" and "연합뉴스 경제" not in R and R["블록미디어"]["cats"] == "업계 일반"
+
+
+def test_fomc_date_uses_last_day():
+    t = "<h4>2027 FOMC Meetings</h4><b>January</b> 26\u201327 <b>March</b> 16-17*"
+    assert A.next_fomc(t, 1798363270) == "2027-01-27"
+
+
+def test_dead_host_skipped_and_cache_used(tmp_path, monkeypatch):
+    import urllib.request
+    monkeypatch.delenv("NEXUS_OFFLINE"); d = NexusDB(str(tmp_path / "n.db")); calls = []
+    def boom(*a, **k): calls.append(1); raise TimeoutError()
+    monkeypatch.setattr(urllib.request, "urlopen", boom); monkeypatch.setattr(time, "sleep", lambda s: None)
+    w = sources.Web(d); d.set("fred:DGS10", {"ts": time.time() - 3600, "x": [["2026-12-24", 4.1]]})
+    assert w.fred("DGS10", 60) == [("2026-12-24", 4.1)]
+    with pytest.raises(sources.SourceError): w.fred("SP500", 60)
+    assert len(calls) == 2

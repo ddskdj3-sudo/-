@@ -4,7 +4,7 @@ import xml.etree.ElementTree as ET
 from calendar import timegm
 from email.utils import parsedate_to_datetime
 
-UA = "nexus-paper-trader/2.0 (personal paper trading research)"
+UA = "nexus-paper-trader/2.0 (github.com/ddskdj3-sudo)"
 FEEDS = [  # 이름, 주소, 성격(crypto=전부 관련 / general=키워드가 맞을 때만), 공식 기관 여부
     ("CoinDesk", "https://www.coindesk.com/arc/outboundfeeds/rss/", "crypto", 0), ("Cointelegraph", "https://cointelegraph.com/rss", "crypto", 0),
     ("Decrypt", "https://decrypt.co/feed", "crypto", 0), ("The Block", "https://www.theblock.co/rss.xml", "crypto", 0),
@@ -21,17 +21,19 @@ class SourceError(Exception):
 
 class Web:
     def __init__(self, db, now=time.time):
-        self.db, self.now = db, now
+        self.db, self.now, self.dead = db, now, set()   # dead: 이번 실행에서 응답하지 않은 서버(남은 요청을 건너뛴다)
 
     def get(self, name, url, limit=2_000_000):
         t, day = time.time(), time.strftime("%Y-%m-%d", time.gmtime(self.now() + 32400))
-        err = None
+        err, host = None, url.split("/")[2]
+        if host in self.dead:
+            raise SourceError(f"{name}: 이번 실행에서 응답 없음")
         if os.environ.get("NEXUS_OFFLINE"):
             err = "오프라인 모드"
         else:
             for k in range(2):
                 try:
-                    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=12) as r:
+                    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=10) as r:
                         b = r.read(limit + 1)
                     if len(b) > limit:
                         raise SourceError("응답이 너무 큼")
@@ -43,6 +45,7 @@ class Web:
                         break
                     time.sleep(1)
         self._mark(name, day, err, 0)
+        self.dead.add(host)
         raise SourceError(f"{name}: {err}")
 
     def _mark(self, name, day, err, ms):
@@ -61,7 +64,18 @@ class Web:
             raise SourceError(f"{name}: 형식 오류")
 
     def fred(self, sid, days):
-        """[(날짜, 값)] 과거→현재. 빈 값은 제외."""
+        """[(날짜, 값)] 과거→현재. 빈 값은 제외. 접속이 안 되면 3일 이내에 받아 둔 값을 쓴다(관측 날짜는 그대로 표시)."""
+        c = self.db.get("fred:" + sid)
+        try:
+            out = self._fred(sid, days)
+            self.db.set("fred:" + sid, {"ts": self.now(), "x": out[-45:] if days < 90 else out})
+            return out
+        except SourceError:
+            if c and self.now() - c["ts"] < 3 * 86400:
+                return [tuple(r) for r in c["x"]]
+            raise
+
+    def _fred(self, sid, days):
         since = time.strftime("%Y-%m-%d", time.gmtime(self.now() - days * 86400))
         t = self.get("FRED 미국 경제지표", f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={sid}&cosd={since}").decode()
         out = [(r[0], float(r[1])) for r in list(csv.reader(io.StringIO(t)))[1:] if len(r) > 1 and r[1] not in ("", ".")]

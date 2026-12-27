@@ -39,8 +39,8 @@ def next_fomc(htmltext, now):
         if i < 0:
             continue
         t = re.sub(r"\s+", " ", re.sub("<[^>]+>", " ", htmltext[i:i + 12000]))
-        t = re.split(r"\d{4} FOMC Meetings", t[20:])[0]
-        for m, d in re.findall(r"(" + "|".join(MON) + r")\s+(?:\d{1,2}-)?(\d{1,2})\b", t):
+        t = re.split(r"\d{4} FOMC Meetings", t[18:])[0]
+        for m, d in re.findall(r"(" + "|".join(MON) + r")\s+(?:\d{1,2}\s?[^\w\s]\s?)?(\d{1,2})\b", t):
             s = f"{y}-{MON[m]:02d}-{int(d):02d}"
             if s >= time.strftime("%Y-%m-%d", time.gmtime(now)) and (best is None or s < best):
                 best = s
@@ -109,9 +109,16 @@ NEG = r"plunge|crash|slump|tumble|drop|fall(s|ing)?|sell-?off|outflows?|hack|exp
 STOP = set("the a an of to in on for and as at by with from is are its after over amid says will 등 및 속 더 것 위해 대한".split())
 
 
+CRY = r"bitcoin|\bbtc\b|crypto|ethereum|\beth\b|\bxrp\b|stablecoin|coinbase|binance|\bdefi\b|token|비트코인|이더리움|가상화폐|가상자산|암호화폐|디지털자산|코인|바이낸스|업비트|빗썸|두나무"
+ENT = [("coinbase", "코인베이스"), ("binance", "바이낸스"), ("upbit", "업비트"), ("bithumb", "빗썸"), ("bybit", "바이비트"), ("okx", "okx"), ("kraken", "크라켄"), ("lido", "리도")]
+NEWS_RULE = 2   # 분류 규칙이 바뀌면 뉴스 목록을 새로 모은다
+
+
 def classify(title):
     t = title.lower()
     cats = [n for n, p in CATS if re.search(p, t)]
+    if not re.search(CRY, t):   # 가상자산과 무관한 해킹·금융 규제 기사는 제외
+        cats = [c for c in cats if c not in ("거래소 사고", "규제")]
     p, n = len(re.findall(POS, t)), len(re.findall(NEG, t))
     return cats, (p > n) - (p < n)
 
@@ -127,6 +134,10 @@ def same(a, b):
 def news(web, now, db):
     import hashlib
     ok, bad, new = [], [], 0
+    if db.get("news_rule") != NEWS_RULE:
+        db.db.execute("DELETE FROM news"); db.set("news_rule", NEWS_RULE)
+    ent = lambda t: {a for a, b in ENT if a in t.lower() or b in t.lower()}
+    inc = [(r["id"], ent(r["title"]), r["source"]) for r in db.q("SELECT * FROM news WHERE ts>? AND cats LIKE '%거래소 사고%'", now - 3 * 86400)]
     old = [(r["id"], toks(r["title"]), r["source"]) for r in db.q("SELECT id,title,source FROM news WHERE ts>?", now - 3 * 86400)]
     for name, url, typ, official in FEEDS:
         try:
@@ -138,7 +149,7 @@ def news(web, now, db):
                 continue
             cats, tone = classify(title)
             if not cats and typ == "crypto":
-                cats = ["비트코인"]
+                cats = ["비트코인"] if re.search(CRY, title.lower()) else ["업계 일반"]
             if not cats:
                 continue
             i = hashlib.sha256(link.encode()).hexdigest()[:16]
@@ -146,6 +157,8 @@ def news(web, now, db):
                 continue
             tk = toks(title)
             dup = next((o for o in old if same(o[1], tk)), None)
+            if not dup and "거래소 사고" in cats:   # 같은 거래소의 사고는 제목이 달라도 같은 소식으로 묶는다
+                dup = next((o for o in inc if o[1] & ent(title) and o[2] != name), None)
             if dup:   # 같은 소식: 새로 넣지 않고 보도 매체만 추가
                 if dup[2] != name:
                     r = db.one("SELECT also FROM news WHERE id=?", dup[0]) or ""
@@ -154,6 +167,8 @@ def news(web, now, db):
                 continue
             db.db.execute("INSERT OR IGNORE INTO news VALUES(?,?,?,?,?,?,?,?,?)", (i, ts, name, title, link, "|".join(cats), tone, "", official))
             old.append((i, tk, name)); new += 1
+            if "거래소 사고" in cats:
+                inc.append((i, ent(title), name))
     if not ok:
         return rep("news", now, "모든 뉴스 출처에 접속하지 못했습니다.", None, [], [f[0] for f in FEEDS], [], "error")
     R = db.q("SELECT * FROM news WHERE ts>? ORDER BY ts DESC", now - 24 * H)
@@ -162,11 +177,11 @@ def news(web, now, db):
     v = None if p + n < 8 else 1 if (p - n) / (p + n) >= .3 else -1 if (p - n) / (p + n) <= -.3 else 0
     from collections import Counter
     c = Counter(x for r in R for x in r["cats"].split("|"))
-    ev = [("24시간 관련 기사", f"{len(R)}건", f"이번에 추가 {new}건, 중복 제거 후"), ("제목 어조", f"긍정 {p}, 부정 {n}", "비트코인 관련 기사 제목의 키워드 집계"),
+    ev = [("24시간 관련 기사", f"{len(R)}건", f"중복 제거 후"), ("제목 어조", f"긍정 {p}, 부정 {n}", "비트코인 관련 기사 제목의 키워드 집계"),
           ("많이 나온 주제", ", ".join(f"{k} {m}" for k, m in c.most_common(4)) or "없음", "")]
     ev += [("여러 매체 보도" if r["also"] else "공식 발표", r["title"], r["source"] + (", " + r["also"].replace("|", ", ") if r["also"] else "")) for r in important(R)[:3]]
     s = "긍정과 부정 표현이 있는 기사가 8건 미만이라 어조를 판단하지 않습니다." if v is None else {1: "긍정적인 제목이 뚜렷하게 많습니다.", -1: "부정적인 제목이 뚜렷하게 많습니다.", 0: "긍정과 부정 제목이 비슷합니다."}[v]
-    return rep("news", now, s, v, ev, ok, ["제목만 분석하므로 본문의 맥락과 반어를 이해하지 못합니다.", "기사의 사실 여부를 직접 검증하지 않습니다."] + ([f"접속 실패: {', '.join(bad)}"] if bad else []), "partial" if bad else "ok")
+    return rep("news", now, s, v, ev, ok, ["제목만 분석하므로 본문의 맥락과 반어를 이해하지 못합니다.", "기사의 사실 여부를 직접 검증하지 않습니다.", "한국어와 영어 기사가 같은 소식인지는 거래소 사고만 구분합니다."] + ([f"접속 실패: {', '.join(bad)}"] if bad else []), "partial" if bad else "ok")
 
 
 def important(rows):
