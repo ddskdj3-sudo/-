@@ -1,0 +1,14 @@
+# 리눅스 서버용 systemd. /etc/systemd/system/ 에 복사 후: systemctl enable --now paper-trader
+[Unit]
+After=network-online.target
+Wants=network-online.target
+[Service]
+WorkingDirectory=/opt/btc-paper-trader
+ExecStart=/usr/bin/python3 -m trader serve
+Restart=always
+RestartSec=10
+DynamicUser=yes
+StateDirectory=paper-trader
+Environment=TRADER_DB=/var/lib/paper-trader/trader.db PYTHONUNBUFFERED=1
+[Install]
+WantedBy=multi-user.target

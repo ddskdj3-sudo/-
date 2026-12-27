@@ -1,0 +1,224 @@
+{
+ "created": "2026-12-27T07:56:51+00:00",
+ "data_first": 1608264000,
+ "data_last": 1798329600,
+ "bars": 13199,
+ "trials": 99,
+ "fee": 0.0005,
+ "slip": 0.0006,
+ "chosen": {
+  "family": "breakout",
+  "look": 30,
+  "slow": 200,
+  "volx": 1.2,
+  "atr_k": 4.5,
+  "target_vol": 0.35,
+  "hard_stop": 0.08
+ },
+ "splits": {
+  "train": [
+   1617580800,
+   1704052800
+  ],
+  "valid": [
+   1704067200,
+   1751313600
+  ],
+  "test": [
+   1751328000,
+   1798329600
+  ]
+ },
+ "champions": [
+  {
+   "params": {
+    "family": "trend",
+    "fast": 40,
+    "slow": 120,
+    "atr_k": 3,
+    "target_vol": 0.35,
+    "hard_stop": 0.08
+   },
+   "score": 0.967,
+   "train": {
+    "ret": 0.72527,
+    "mdd": 0.18322,
+    "sharpe": 1.08373,
+    "trades": 54,
+    "fees": 26098.9314,
+    "exposure": 0.34405,
+    "win": 0.38889
+   },
+   "valid": {
+    "ret": 0.92299,
+    "mdd": 0.20398,
+    "sharpe": 1.89046,
+    "trades": 34,
+    "fees": 22517.48098,
+    "exposure": 0.44912,
+    "win": 0.47059
+   }
+  },
+  {
+   "params": {
+    "family": "breakout",
+    "look": 30,
+    "slow": 200,
+    "volx": 1.2,
+    "atr_k": 4.5,
+    "target_vol": 0.35,
+    "hard_stop": 0.08
+   },
+   "score": 1.428,
+   "train": {
+    "ret": 1.12096,
+    "mdd": 0.12513,
+    "sharpe": 1.51612,
+    "trades": 36,
+    "fees": 20865.27908,
+    "exposure": 0.2841,
+    "win": 0.5
+   },
+   "valid": {
+    "ret": 0.85667,
+    "mdd": 0.22472,
+    "sharpe": 1.8999,
+    "trades": 26,
+    "fees": 17259.27551,
+    "exposure": 0.39701,
+    "win": 0.53846
+   }
+  },
+  {
+   "params": {
+    "family": "reversion",
+    "rsi": 30,
+    "slow": 400,
+    "atr_k": 3,
+    "target_vol": 0.35,
+    "hard_stop": 0.08
+   },
+   "score": -0.523,
+   "train": {
+    "ret": -0.23636,
+    "mdd": 0.31929,
+    "sharpe": -1.08488,
+    "trades": 17,
+    "fees": 5714.27801,
+    "exposure": 0.0423,
+    "win": 0.52941
+   },
+   "valid": {
+    "ret": 0.22096,
+    "mdd": 0.03819,
+    "sharpe": 1.75981,
+    "trades": 9,
+    "fees": 4267.20664,
+    "exposure": 0.02925,
+    "win": 1.0
+   }
+  },
+  {
+   "params": {
+    "family": "momentum",
+    "look": 42,
+    "hot": 70,
+    "atr_k": 4.5,
+    "target_vol": 0.35,
+    "hard_stop": 0.08
+   },
+   "score": 0.896,
+   "train": {
+    "ret": 0.57603,
+    "mdd": 0.18385,
+    "sharpe": 0.9441,
+    "trades": 118,
+    "fees": 52648.23996,
+    "exposure": 0.36236,
+    "win": 0.32203
+   },
+   "valid": {
+    "ret": 0.50311,
+    "mdd": 0.21818,
+    "sharpe": 1.23691,
+    "trades": 59,
+    "fees": 34391.82158,
+    "exposure": 0.45582,
+    "win": 0.30508
+   }
+  }
+ ],
+ "result": {
+  "train": {
+   "ret": 1.12096,
+   "mdd": 0.12513,
+   "sharpe": 1.51612,
+   "trades": 36,
+   "fees": 20865.27908,
+   "exposure": 0.2841,
+   "win": 0.5
+  },
+  "valid": {
+   "ret": 0.85667,
+   "mdd": 0.22472,
+   "sharpe": 1.8999,
+   "trades": 26,
+   "fees": 17259.27551,
+   "exposure": 0.39701,
+   "win": 0.53846
+  },
+  "test": {
+   "ret": 0.1454,
+   "mdd": 0.14225,
+   "sharpe": 0.73586,
+   "trades": 20,
+   "fees": 10011.56915,
+   "exposure": 0.22481,
+   "win": 0.4
+  }
+ },
+ "hold": {
+  "train": {
+   "ret": -0.22898,
+   "mdd": 0.74782,
+   "sharpe": 0.08504
+  },
+  "valid": {
+   "ret": 1.55235,
+   "mdd": 0.30313,
+   "sharpe": 1.63773
+  },
+  "test": {
+   "ret": -0.5438,
+   "mdd": 0.67337,
+   "sharpe": -1.1638
+  }
+ },
+ "cost_x": {
+  "2": {
+   "ret": 0.09974,
+   "mdd": 0.16253,
+   "sharpe": 0.53522,
+   "trades": 20,
+   "fees": 19618.17768,
+   "exposure": 0.22481,
+   "win": 0.4
+  },
+  "3": {
+   "ret": 0.05591,
+   "mdd": 0.18233,
+   "sharpe": 0.33484,
+   "trades": 20,
+   "fees": 28836.19883,
+   "exposure": 0.22481,
+   "win": 0.35
+  }
+ },
+ "roll30": {
+  "n": 213,
+  "p5": -0.07560741440559582,
+  "p50": 0.0,
+  "p95": 0.1769293163699408,
+  "flat": 0.20657276995305165
+ }
+}
