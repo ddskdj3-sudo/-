@@ -175,7 +175,8 @@ class Talk:
         R = h.reports()
         L += ["", "■ 에이전트 요약"] + [f"{R[k]['name']} [{R[k]['view_label']}] {R[k]['summary']}" for k in ORDER if k in R and k != "ceo"]
         nw = h.db.q("SELECT * FROM news WHERE ts>? ORDER BY ts DESC", now - 86400)
-        top = important(nw)[:3] or nw[:3]
+        near = [r for r in nw if set(r["cats"].split("|")) & {"비트코인", "ETF", "규제", "거래소 사고", "기관 수요", "금리·연준"}]
+        top = (important(nw) + [r for r in near if r not in important(nw)])[:3]   # 비트코인·금리와 무관한 기사는 보고서에 넣지 않는다
         L += ["", "■ 주요 뉴스"] + ([f"• {r['title']} ({r['source']})" for r in top] or ["수집된 뉴스가 없습니다."])
         rel, c = h.reliability(), h.cost()
         bad = [x["name"] for x in h.health() if x["state"] in ("bad", "warn")]
