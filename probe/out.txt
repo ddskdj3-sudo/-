@@ -1,0 +1,97 @@
+### fng 200 414B 0.2s
+{ | 	"name": "Fear and Greed Index", | 	"data": [ | 		{ | 			"value": "16", | 			"value_classification": "Extreme Fear", | 			"timestamp": "1798329600", | 			"time_until_update": "53459" | 		}, | 		{ | 			"value": "15", | 			"value_classification": "Extreme Fear", | 			"timestamp": "1798243200" | 		}, | 		{ | 			"value": "15", | 			"value_classification": "Extreme Fear", | 			"timestamp": "1798156800" | 		} | 	], | 	"metadata": { | 		"error": null | 	} | }
+### mempool_blocks 200 31028B 0.4s
+[{"id":"0000000000000000000155c2f98f77c2d760c2d3b8c7e4d28ecbe653f590daa2","height":981817,"version":842104832,"timestamp":1798361507,"bits":386021594,"nonce":3722312520,"difficulty":126670117964737.3,"merkle_root":"88964d13144bdade8d158998af879cb932f8eea1ede61
+{"id": "0000000000000000000155c2f98f77c2d760c2d3b8c7e4d28ecbe653f590daa2", "height": 981817, "version": 842104832, "timestamp": 1798361507, "bits": 386021594, "nonce": 3722312520, "difficulty": 126670117964737.3, "merkle_root": "88964d13144bdade8d158998af879cb932f8eea1ede611dbbd18ce8d60b158ce", "tx_count": 8129, "size": 1577876, "weight": 3997421, "previousblockhash": "0000000000000000000043e4f1791678da81a743aef4dc932b58b4175c53faf3", "mediantime": 1798358855, "stale": false, "extras": {"reward": 312830803, "coinbaseRaw": "0339fb0e2cfabe6d6d674474cf602cc4cb908912aac8910764efb6fe80ca26dd10b128d5813044ef8c10000000f09f909f092f4632506f6f6c2f620c8cbd20002700000000000000", "orphans": [], "medianFee": 0.171, "feeRange": [0.16666666666666666, 0.17015873015873015, 0.1702127659574468, 0.171, 0.2050228310502283, 0.21025641025641026, 50.24038461538461], "totalFees": 330803, "avgFee": 40, "avgFeeRate": 0, "utxoSetChange": 7457, "avgTxSize": 194.04, "totalInputs": 8893, "totalOutputs": 16350, "totalOutputAmt": 33300316628, "segwitTotalTxs": 6372, "segwitTotalSize": 1436101, "segwitTotalWeight": 3430429, "feePercentiles": null, "virtualSize": 999355.25, "coinbaseAddress": "1K6KoYC69NnafWJ7YgtrpwJxBLiijWqwa6", "coinbaseAddresses": ["1K6KoYC69NnafWJ7YgtrpwJxBLiijWqwa6", "1AfCc4F9c4VTYSE31PUe2kUEKs6ZxiDjxm"], "coinbaseSignature": "OP_DUP OP_HASH160 OP_PUSHBYTES_20 c6740a12d0a7d556f89782bf5faf0e12cf25a639 OP_EQUALVERIFY OP_CHECKSIG", "coinbaseSignatureAscii": "\u00039\u00fb\u000e,\u00fa\u00bemmgDt\u00cf`,\u00c4\u00cb\u0090\u0089\u0012\u00aa\u00c8\u0091\u0007d\u00ef\u00b6\u00fe\u0080\u00ca&\u00dd\u0010\u00b1(\u00d5\u00810D\u00ef\u008c\u0010\u0000\u0000\u0000\u00f0\u009f\u0090\u009f\t/F2Pool/b\f\u008c\u00bd \u0000'\u0000\u0000\u0000\u0000\u0000\u0000\u0000", "header": "00803132f3fa535c17b4582b93dcf4ae43a781da781679f1e44300000000000000000000ce58b1608dce18bddb11e6eda1eef832b99c87af9889158ddeda4b14134d9688a3d1306bda38021748fbdddd", "utxoSetSize": null, "totalInputAmt": null, "pool": {"id": 36, "name": "F2Pool", "slug": "f2pool", "minerNames": null}, "matchRate": 100, "expectedFees": 332833, "expectedWeight": 3991618, "firstSeen": 1798361525, "coinbaseBip54": true, "sv2": false, "similarity": 0.7824707081381168}}
+### mempool_fees 200 74B 0.2s
+{"fastestFee":2,"halfHourFee":1,"hourFee":1,"economyFee":1,"minimumFee":1}
+### mempool_stat 200 2211B 0.2s
+{"count":187200,"vsize":47411475,"total_fee":7892368,"fee_histogram":[[4.587156,50268],[3.221198,53430],[3.0,51050],[2.105,50233],[2.0115607,50219],[1.986014,50028],[1.3785714,54865],[1.1640894,56262],[1.016,51029],[1.0100657,50548],[1.0066226,50039],[1.003262
+### mempool_recent 200 1133B 0.2s
+[{"txid":"d1613d9855c06f0ea9220b5df1b1d0670c9ff101cadf7455fe9af2c89fc18adf","fee":760,"vsize":213,"value":17250857},{"txid":"12f2745e37f804480174f1b101565c053faa60e018ff88e17c207f266adfac7b","fee":322,"vsize":143,"value":1200916},{"txid":"03a6b11f41c61e09a4be02e251b9e27d2407ce4680c0b7f7c749746182ea91dc","fee":47,"vsize":140,"value":45065},{"txid":"80c2e2e63d3823ffcb044b99f354632f532dc7ead9d4a9b67bfadcee757195eb","fee":330,"vsize":109,"value":338810},{"txid":"af52ba800d780a78de9402c3553d6836960032afe235fb49b547516e7753d553","fee":141,"vsize":140,"value":889166},{"txid":"3eaed704cb4fe38769374ed8f443ce9eb073b993f60431eb124a796b873edda8","fee":122,"vsize":121,"value":1000000},{"txid":"2c53caa2ed5002ec6fbbcf57feabea8f07e56e978fc00d439e109b44e221ed6e","fee":699,"vsize":219,"value":349127},{"txid":"b1a0656ed0ff06620a9c70507ba6013b51e83b1279761e6eab2b157ed240eb9f","fee":322,"vsize":140,"value":5
+### mempool_hash 200 2136B 0.2s
+{"hashrates":[{"timestamp":1795824000,"avgHashrate":970867268866798000000},{"timestamp":1795910400,"avgHashrate":950897078907293700000},{"timestamp":1795996800,"avgHashrate":943109993810744800000},{"timestamp":1796083200,"avgHashrate":903720816120955800000},{"
+### bci_unconf 200 266373B 0.5s
+{"txs":[{"hash":"17a2916ab51f10bedfc583c3b0e4b3d94364d9a8d65ff219e9fc0130714fc477","ver":2,"vin_sz":2,"vout_sz":2,"size":372,"weight":834,"fee":465,"relayed_by":"0.0.0.0","lock_time":0,"tx_index":4213920963625023,"double_spend":false,"time":1798362530,"block_index":null,"block_height":null,"inputs":[{"sequence":4294967295,"witness":"0248304502210088768b4152069f9ff095bd2111117cde243b0263a40edbf84d23c7ade4be87d702202b1ab953eecae754a580a0b9ed1b09d6b52b04a5870734c61dd37671d73a0b00012103ed93e683415c10faa0438fe887042c512978adaa1cd8de46f89560313f0a994d","script":"","index":0,"prev_out":{"type":0,"spent":true,"value":45009,"spending_outpoints":[{"tx_index":4213920963625023,"n":0}],"n":0,"tx_index":8159302278768409,"script":"0014b8ae13577dadec42cbfd45afc0fefd2d1f5e28f6","addr":"bc1qhzhpx4ma4hky9jlagkhuplha9504u28kq9pp6x"}},{"sequence":4294967295,"witness":"02483045022100b8cc931e08e7441465b0cc7b76
+### bci_txcount 200 891B 11.7s
+{"status":"ok","name":"Confirmed Transactions Per Day","unit":"Transactions","period":"day","description":"The number of daily confirmed Bitcoin transactions.","values":[{"x":1794700800,"y":963618.0},{"x":1794787200,"y":810857.0},{"x":1794873600,"y":652280.0},
+### bci_vol 200 1172B 14.0s
+{"status":"ok","name":"Estimated Transaction Value","unit":"BTC","period":"day","description":"The total estimated value of transactions on the Bitcoin blockchain (does not include coins returned to sender as change).","values":[{"x":1794700800,"y":102998.4909
+### cm_flow 200 1753B 0.1s
+{"data":[{"asset":"btc","time":"2026-12-22T00:00:00.000000000Z","FlowInExNtv":"34844.5758991","FlowInExNtv-status":"flash","FlowInExNtv-status-time":"2026-12-23T01:35:17.341043000Z","FlowOutExNtv":"33673.46105403","FlowOutExNtv-status":"flash","FlowOutExNtv-status-time":"2026-12-23T01:39:45.012985000Z"},{"asset":"btc","time":"2026-12-23T00:00:00.000000000Z","FlowInExNtv":"21407.41933023","FlowInExNtv-status":"flash","FlowInExNtv-status-time":"2026-12-24T02:11:34.520853000Z","FlowOutExNtv":"73884.04701131","FlowOutExNtv-status":"flash","FlowOutExNtv-status-time":"2026-12-24T02:15:57.671283000Z"},{"asset":"btc","time":"2026-12-24T00:00:00.000000000Z","FlowInExNtv":"24324.1492662","FlowInExNtv-status":"flash","FlowInExNtv-status-time":"2026-12-25T02:07:54.472532000Z","FlowOutExNtv":"63224.506076","FlowOutExNtv-status":"flash","FlowOutExNtv-status-time":"2026-12-25T02:12:19.843871000Z"},{"as
+### cm_addr 200 735B 0.1s
+{"data":[{"asset":"btc","time":"2026-12-22T00:00:00.000000000Z","AdrActCnt":"637727","TxCnt":"618012"},{"asset":"btc","time":"2026-12-23T00:00:00.000000000Z","AdrActCnt":"620193","TxCnt":"494108"},{"asset":"btc","time":"2026-12-24T00:00:00.000000000Z","AdrActCnt":"629916","TxCnt":"554613"},{"asset":"btc","time":"2026-12-25T00:00:00.000000000Z","AdrActCnt":"507616","TxCnt":"649020"},{"asset":"btc","time":"2026-12-26T00:00:00.000000000Z","AdrActCnt":"518072","TxCnt":"807174"}],"next_page_token":"0.MjAyNi0xMi0yMlQwMDowMDowMFo","next_page_url":"https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc&metrics=AdrActCnt,TxCnt&frequency=1d&page_size=5&paging_from=end&next_page_token=0.MjAyNi0xMi0yMlQwMDowMDowMFo"}
+### fred_dff 200 1349B 0.3s
+observation_date,DFF | 2026-10-01,3.88 | 2026-10-02,3.88 | 2026-10-03,3.88 | 2026-10-04,3.88 | 2026-10-05,3.88 | 2026-10-06,3.88 | 2026-10-07,3.88 | 2026-10-08,3.88 | 2026-10-09,3.88 | 2026-10-10,3.88 | 2026-10-11,3.88 | 2026-10-12,3.88 | 2026-10-13,3.88 | 2026-10-14,3.88 | 2026-10-15,3.88
+### fred_multi 200 150433B 1.4s
+PK    /I�]���  4   |    README.txt�T�o�0~�_�I��D ��U#�`L-���ѐ�x��٦��.Ю��V��%����qv����׹m'���1�X2��I]X�C�pK�&�=Յ^�)�D��(�3���+��ֻ��"B���F���PV�N��/��{_H�^W�sX5ʥEƤX�&��^m���0T$,�Ќ���	#2K[�[��7�ͅ�Pf|W6�3���HE�	&�P��~X��8��K�%�t�8v�{A N{�K�i`��,��A�ʠ��i#vk�f���k#�$��	��/���fW�7l�ƫ�`Jg^�f�9[���⑬[ô����!�)�VK*��k��ՅPj�f�}m��KF����nʈ}���E�h���'Z)��+2�Y�=���Ap�9�W��qD}���oR�a#xd�q�F	����	����7Ӥy���v��\i+=���� | �ˋ��{"����o��׻�}|�n��֠�;��ߠ��w����������PK    /I�]�XU'�|  s� 	   daily.csvd}�6��Ԟk9�U��z���� f���`���]��7,�����8����������������������?��?�������?���������������o���}-����Y� | ���.��&p�lv�`?>�I�[`������ӛ0�'��W����}vz������vKI | y�~�Z|�u�mQ�8W��l��-`W�b!�<�v��a����F�{���F���-k?8��ÄY��}C����X�U��}�W����) �z6�e�3U�Q��h?p��u��9�*�s�lqˎ������`��c�A�j�?2���R�cy
+### fred_cpi 200 361B 0.4s
+observation_date,CPIAUCSL | 2025-06-01,321.435 | 2025-07-01,322.169 | 2025-08-01,323.291 | 2025-09-01,324.245 | 2025-10-01, | 2025-11-01,325.063 | 2025-12-01,326.031 | 2026-01-01,326.588 | 2026-02-01,327.460 | 2026-03-01,330.293 | 2026-04-01,332.407 | 2026-05-01,333.979 | 2026-06-01,332.568 | 2026-07-01,332.813 | 2026-08-01,334.131 | 2026-09-01,336.298 | 2026-10-01,337.476 | 2026-11-01,337.196 | 
+### fred_unrate 200 291B 0.2s
+observation_date,UNRATE | 2025-06-01,4.1 | 2025-07-01,4.3 | 2025-08-01,4.3 | 2025-09-01,4.4 | 2025-10-01, | 2025-11-01,4.5 | 2025-12-01,4.4 | 2026-01-01,4.3 | 2026-02-01,4.4 | 2026-03-01,4.3 | 2026-04-01,4.3 | 2026-05-01,4.3 | 2026-06-01,4.2 | 2026-07-01,4.1 | 2026-08-01,4.1 | 2026-09-01,4.2
+### fred_payems 200 348B 0.3s
+observation_date,PAYEMS | 2025-06-01,158478 | 2025-07-01,158542 | 2025-08-01,158472 | 2025-09-01,158548 | 2025-10-01,158408 | 2025-11-01,158449 | 2025-12-01,158432 | 2026-01-01,158592 | 2026-02-01,158436 | 2026-03-01,158650 | 2026-04-01,158798 | 2026-05-01,158861 | 2026-06-01,158892 | 20
+### fed_rss 200 14863B 0.0s
+﻿<?xml version="1.0" encoding="utf-8" ?> | <rss version="2.0"> |     <channel> |         <title>FRB: Press Release - All Releases</title> |         <link><![CDATA[https://www.federalreserve.gov/feeds/feeds.htm]]></link> |         <description><![CDATA[All recent 
+### fed_mon 200 9798B 0.0s
+﻿<?xml version="1.0" encoding="utf-8" ?> | <rss version="2.0"> |     <channel> |         <title>FRB: Press Release - Monetary Policy</title> |         <link><![CDATA[https://www.federalreserve.gov/feeds/feeds.htm]]></link> |         <description><![CDATA[Press re
+### fomc 200 167170B 0.1s
+﻿<!doctype html> | <html lang="en" class="no-js"> |     <head> |         <meta charset="utf-8"> |         <meta http-equiv="X-UA-Compatible" content="IE=edge"/> |         <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0 maxi
+2027 FOMC Meetings January 26-27 March 16-17* April 27-28 June 8-9* July 27-28 September 14-15* October 26-27 Monetary Policy Strategy Meeting November 16-17* * The March, June, September, and November meetings are associated with a Summary of Economic Projections unless otherwise decided by the Committee. Note: A two-day meeting is scheduled for January 25-26, 2028. Each meeting date is tentative until confirmed at the meeting immediately preceding it. Back to Top Last Update: December 09, 2026 Board of Governors of the Federal Reserve System About the Fed News & Events Monetary Policy Supervision & Regulation Financial Stability Payment Systems Economic Research Data Consumers & Communities Connect with the Board Tools and Information Contact Publications Freedom of Info
+### bls FAIL <HTTPError 403: 'Forbidden'>
+### sec 200 18386B 0.1s
+<?xml version="1.0" encoding="utf-8"?> | <rss xmlns:dc="http://purl.org/dc/elements/1.1/" version="2.0" xml:base="https://www.sec.gov/"> |   <channel> |     <title>Press Releases</title> |     <link>https://www.sec.gov/</link> |     <description>Official announcements h
+### coindesk 200 17519B 0.1s
+<?xml version="1.0" encoding="UTF-8"?><rss xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:wfw="http://wellformedweb.org/CommentAPI/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:sy="http://purl.org/
+### cointelegraph 200 53800B 0.1s
+<?xml version="1.0" encoding="UTF-8"?> | <rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:media="http://search.yahoo.com/mrss/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:wfw="http://wellformedweb.org/CommentAPI/" xmlns:at
+### decrypt 200 40194B 0.1s
+<?xml version='1.0' encoding='utf-8' ?> | <rss |   version="2.0" |   xmlns:content="http://purl.org/rss/1.0/modules/content/" |   xmlns:wfw="http://wellformedweb.org/CommentAPI/" |   xmlns:dc="http://purl.org/dc/elements/1.1/" |   xmlns:atom="http://www.w3.org/2005/Atom" | 
+### theblock 200 34306B 0.1s
+<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" |     xmlns:content="http://purl.org/rss/1.0/modules/content/" |     xmlns:wfw="http://wellformedweb.org/CommentAPI/" |     xmlns:dc="http://purl.org/dc/elements/1.1/" |     xmlns:atom="http://www.w3.org/2005/At
+### bbc 200 37252B 0.1s
+<?xml version="1.0" encoding="UTF-8"?><rss xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:atom="http://www.w3.org/2005/Atom" version="2.0" xmlns:media="http://search.yahoo.com/mrss/"> |     <channel> |   
+### bbc_world 200 24692B 0.0s
+<?xml version="1.0" encoding="UTF-8"?><rss xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:atom="http://www.w3.org/2005/Atom" version="2.0" xmlns:media="http://search.yahoo.com/mrss/"> |     <channel> |   
+### cnbc 200 20415B 0.2s
+<?xml version="1.0" encoding="UTF-8"?><rss xmlns:metadata="http://search.cnbc.com/rss/2.0/modules/siteContentMetadata" version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:cnbc="http://cnbc.com/rss/elements/1.0/">  <channel>    <atom:link rel="self" ty
+### yna_econ 200 102589B 1.2s
+<?xml version="1.0" encoding="UTF-8"?> | <rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/"  xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:media="http://search.yahoo.com/mrss/" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:sy="http:
+### yna_market 200 45891B 1.1s
+<?xml version="1.0" encoding="UTF-8"?> | <rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/"  xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:media="http://search.yahoo.com/mrss/" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:sy="http:
+### yna_intl 200 96921B 0.9s
+<?xml version="1.0" encoding="UTF-8"?> | <rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/"  xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:media="http://search.yahoo.com/mrss/" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:sy="http:
+### blockmedia 200 19352B 1.0s
+<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" | 	xmlns:media="http://search.yahoo.com/mrss/" | 	xmlns:content="http://purl.org/rss/1.0/modules/content/" | 	xmlns:wfw="http://wellformedweb.org/CommentAPI/" | 	xmlns:dc="http://purl.org/dc/elements/1.1/" | 	xmln
+### tokenpost FAIL <HTTPError 403: 'Forbidden'>
+### hankyung 200 18057B 0.2s
+<?xml version="1.0" encoding="UTF-8"?> | <rss version="2.0"> |     <channel> |         <title><![CDATA[한국경제 | 뉴스 | 증권]]></title> |         <link>https://www.hankyung.com/all-news-finance</link> |         <language>ko</language> |         <copyright>Copyrig
+### upbit_notice 200 1634B 0.2s
+[{"market":"KRW-BTC","trade_date":"20261227","trade_time":"090936","trade_date_kst":"20261227","trade_time_kst":"180936","trade_timestamp":1798362576577,"opening_price":66575000.00000000,"high_price":67350000.00000000,"low_price":66321000.00000000,"trade_price
+### binance 200 45B 0.4s
+{"symbol":"BTCUSDT","price":"49755.31000000"}
+### coinbase 200 185B 0.1s
+{"ask":"49712.1","bid":"49712.09","volume":"4166.66658571","trade_id":1203047583,"price":"49712.09","size":"0.00162597","time":"2026-12-27T09:09:36.856222533Z","rfq_volume":"62.303535"}
+### ecb 200 1546B 0.8s
+<?xml version="1.0" encoding="UTF-8"?> | <gesmes:Envelope xmlns:gesmes="http://www.gesmes.org/xml/2002-08-01" xmlns="http://www.ecb.int/vocabulary/2002-08-01/eurofxref"> | 	<gesmes:subject>Reference rates</gesmes:subject> | 	<gesmes:Sender> | 		<gesmes:name>European C
+### telegram 200 25100B 1.2s
+<!DOCTYPE html> | <html class="" data-theme="light"> |   <head> |     <meta charset="utf-8"> |     <title>Bots: An introduction for developers</title> |     <meta name="viewport" content="width=device-width, initial-scale=1.0"> |     <meta property="description" content="
+### env
+Python 3.14.4
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import PIL;print('PIL',PIL.__version__)
+    ^^^^^^^^^^
+ModuleNotFoundError: No module named 'PIL'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import matplotlib;print('mpl')
+    ^^^^^^^^^^^^^^^^^
+ModuleNotFoundError: No module named 'matplotlib'
+### models
+OK
+
+200
+OK
+
+200
