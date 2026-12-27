@@ -1,0 +1,15 @@
+name: 데이터 소스 점검
+on: {push: {branches: [probe]}}
+permissions: {contents: write, models: read}
+jobs:
+  p:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env: {T: "${{ github.token }}"}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 probe/p.py
+          { echo; echo "### env"; python3 -V; python3 -c "import PIL;print('PIL',PIL.__version__)"; python3 -c "import matplotlib;print('mpl')"; fc-list :lang=ko | head -3; echo "### models"; curl -s -m 20 -w '\n%{http_code}\n' https://models.github.ai/catalog/models -H "Authorization: Bearer $T" | head -c 400; curl -s -m 30 -w '\n%{http_code}\n' https://models.github.ai/inference/chat/completions -H "Authorization: Bearer $T" -H 'Content-Type: application/json' -d '{"model":"openai/gpt-4o-mini","messages":[{"role":"user","content":"1+1?"}],"max_tokens":5}' | head -c 600; } >> probe/out.txt 2>&1 || true
+          git config user.name "github-actions[bot]"; git config user.email x@users.noreply.github.com; git add -f probe/out.txt; git commit -qm out; git push -q
