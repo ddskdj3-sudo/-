@@ -39,7 +39,7 @@ def next_fomc(htmltext, now):
         if i < 0:
             continue
         t = re.sub(r"\s+", " ", re.sub("<[^>]+>", " ", htmltext[i:i + 12000]))
-        t = re.split(r"\d{4} FOMC Meetings", t[18:])[0]
+        t = re.split(r"\d{4} FOMC Meetings|Note:", t[18:])[0]   # 아래 주석의 다음 해 일정과 섞이지 않게 자른다
         for m, d in re.findall(r"(" + "|".join(MON) + r")\s+(?:\d{1,2}\s?[^\w\s]\s?)?(\d{1,2})\b", t):
             s = f"{y}-{MON[m]:02d}-{int(d):02d}"
             if s >= time.strftime("%Y-%m-%d", time.gmtime(now)) and (best is None or s < best):

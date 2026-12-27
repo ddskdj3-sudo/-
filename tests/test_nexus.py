@@ -315,7 +315,7 @@ def test_classification_and_incident_grouping(tmp_path):
 
 
 def test_fomc_date_uses_last_day():
-    t = "<h4>2027 FOMC Meetings</h4><b>January</b> 26\u201327 <b>March</b> 16-17*"
+    t = "<h4>2027 FOMC Meetings</h4><b>January</b> 26\u201327 <b>March</b> 16-17* Note: A two-day meeting is scheduled for January 25-26, 2028."
     assert A.next_fomc(t, 1798363270) == "2027-01-27"
 
 
