@@ -3,10 +3,14 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: "stop = 중지하고 보유분 가상 매도, pause = 보유분 유지하고 중지, resume = 재개"
+        description: "pause 새 진입만 중지 / stop 자동매매 전체 중지 / lock 잠금 / unlock 잠금 해제 / resume 재개 / close 보유분 전체 정리"
         type: choice
-        options: [stop, pause, resume]
+        options: [stop, pause, lock, unlock, resume, close]
         default: stop
+      confirm:
+        description: "unlock, resume, close는 여기에 '확인'을 입력해야 실행됩니다"
+        type: string
+        default: ""
 permissions:
   contents: write
   actions: write
@@ -16,14 +20,25 @@ jobs:
     timeout-minutes: 5
     env:
       ACTION: ${{ inputs.action }}
+      CONFIRM: ${{ inputs.confirm }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
-      - run: |
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: 정지 명령 저장
+        run: |
           set -euo pipefail
+          case "$ACTION" in unlock|resume|close) if [ "$CONFIRM" != "확인" ]; then echo "::error::confirm 칸에 '확인'을 입력해야 합니다. 아무것도 바꾸지 않았습니다."; exit 1; fi;; esac
           printf '{"action":"%s","id":"%s"}' "$ACTION" "$GITHUB_RUN_ID" > control.json
           B=$(git hash-object -w control.json)
           T=$(printf '100644 blob %s\tcontrol.json\n' "$B" | git mktree)
           C=$(git -c user.name=paper-trader -c user.email=paper-trader@users.noreply.github.com commit-tree "$T" -m "$ACTION")
           git push -f origin "$C:refs/heads/control"
+          [ "$(git ls-remote origin refs/heads/control | cut -f1)" = "$C" ]
           gh workflow run trade.yml --ref "$GITHUB_REF_NAME" -f source=control
+      - name: 저장 확인을 텔레그램으로 알림
+        env:
+          TOK: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          UID_: ${{ secrets.TELEGRAM_USER_ID }}
+        run: |
+          [ -n "$TOK" ] && [ -n "$UID_" ] || exit 0
+          printf 'url = "https://api.telegram.org/bot%s/sendMessage"\n' "$TOK" | curl -s -o /dev/null -m 15 -K - --data-urlencode "chat_id=$UID_" --data-urlencode "text=[안전] GitHub 화면의 '$ACTION' 명령이 정지 저장소에 저장됐습니다. 지금부터 모든 주문은 체결 직전에 이 명령을 확인합니다. 엔진이 적용을 마치면 한 번 더 알려드립니다." || true

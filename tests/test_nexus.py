@@ -204,7 +204,7 @@ def test_every_command_answers(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("q,i", [("지금 얼마 벌었어?", "profit"), ("오늘 수익률이 몇 퍼센트야?", "today"), ("왜 아직 매수를 안 했어?", "why"), ("오늘 손실 원인이 뭐야?", "loss"), ("지금 시장 상황 알려줘.", "market"),
                                  ("각 에이전트들은 무슨 생각이야?", "agents"), ("최근 매매 기록 보여줘.", "history"), ("서버 정상적으로 돌아가고 있어?", "status"), ("이번 달 운영비 얼마야?", "cost"),
-                                 ("서버 멈춰 있어?", "status"), ("긴급정지가 뭐야", None), ("점심 뭐 먹지", None), ("매매 멈춰", "stop"), ("다시 시작해줘", "resume")])
+                                 ("서버 멈춰 있어?", "status"), ("긴급정지가 뭐야", None), ("점심 뭐 먹지", None), ("매매 멈춰", "stop"), ("다시 시작해줘", "resume"), ("선물 청산 위험해?", "liquidation"), ("현물이랑 선물 비교해줘", "versus"), ("안전 상태 알려줘", "safety")])
 def test_korean_questions(tmp_path, monkeypatch, q, i):
     assert intent(q) == i
     h, m = tghub(tmp_path, monkeypatch); tg(h, []); h.run()
@@ -224,9 +224,13 @@ def test_stop_pause_resume_and_no_replay(tmp_path, monkeypatch):
     h, m = tghub(tmp_path, monkeypatch); tg(h, []); h.run()
     tg(h, ["/pause"], start=600); h.run(); assert h.bench.mode() == h.multi.mode() == "pause"
     n = h.bench.s.one("SELECT COUNT(*) FROM decisions"); m.t += 14400; h.run()
-    assert h.bench.s.one("SELECT COUNT(*) FROM decisions") == n and h.export()["status"] == "user_paused"
-    s = tg(h, ["/resume"], start=700); h.run(); h.run()
+    assert h.bench.s.one("SELECT COUNT(*) FROM decisions") == n + 1 and h.export()["status"] == "user_paused"
+    s = tg(h, ["/resume"], start=700); h.run()
+    code = s[0][1].split("확인 ")[-1][:6]; assert h.bench.mode() == "pause" and code.isdigit()      # 확인 전에는 바뀌지 않는다
+    tg(h, ["확인 000000"], start=701); h.run(); assert h.bench.mode() == "pause"
+    s = tg(h, [f"확인 {code}"], start=702); h.run(); h.run()
     assert h.bench.mode() == "resume" and sum("재개했습니다" in t for _, t in s) == 1
+    tg(h, ["/pause"], start=703); h.run(); tg(h, [f"확인 {code}"], start=704); h.run(); assert h.bench.mode() == "pause"      # 확인번호 재사용 불가
     tg(h, ["/stop"], start=800); h.run(); assert h.bench.halted() and h.multi.halted()
 
 

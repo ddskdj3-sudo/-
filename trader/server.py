@@ -57,9 +57,12 @@ def serve(hub, host, port, every=60):
             if TOKEN and not hmac.compare_digest(self.headers.get("X-Token", "").encode(), TOKEN.encode()):
                 return self._json(401, b'{"error":"token"}')
             try:
-                act = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 1000)))["action"]
+                body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 1000)))
+                act = body["action"]
                 with lock:
-                    hub.control(act, uuid.uuid4().hex)
+                    if act in ("resume", "unlock", "close") and body.get("confirm") != "확인":     # 위험을 늘리거나 되돌릴 수 없는 명령은 한 번 더 확인
+                        return self._json(409, b'{"error":"confirm"}')
+                    hub.control(act, uuid.uuid4().hex, "GitHub 화면" if act == "unlock" else "대시보드")
                     try:
                         hub.run("server")
                     finally:

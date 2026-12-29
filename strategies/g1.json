@@ -1,0 +1,9 @@
+{
+  "version": "g1",
+  "name": "격리마진 선물 추세 추종(롱·숏)",
+  "created": "2026-12-29",
+  "summary": "OKX 비트코인 무기한 선물을 격리마진 최대 2배로 가상 거래합니다. 가격이 100일 평균 위에서 직전 20봉 고점을 넘으면 롱, 아래에서 저점을 깨면 숏입니다. 진입할 때 보호 손절선을 함께 걸고 증거금은 절대 추가하지 않습니다.",
+  "params": {"family": "breakout", "look": 20, "slow": 600, "atr_k": 5.0, "stop_atr": 3.0, "target_vol": 0.5, "lev": 2, "hard_stop": 0.12},
+  "evidence": "research/results/futures.json",
+  "change_note": "2021-2023년 자료로만 12개 설정 중 하나를 골랐고, 2024년 이후 성적은 보고 바꾸지 않음."
+}

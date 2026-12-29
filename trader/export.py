@@ -12,7 +12,7 @@ def snapshot(eng, mode="live"):
     ev = s.q("SELECT ts,level,kind,msg FROM events ORDER BY id DESC LIMIT 40")
     last = s.one("SELECT MAX(ts) FROM equity")
     pause = s.q("SELECT ts,msg FROM events WHERE kind IN('data_pause','error') ORDER BY id DESC LIMIT 1")
-    status = "waiting" if start is None else "finished" if s.meta("finished") else "stopped" if eng.halted() else "user_paused" if eng.mode() == "pause" else \
+    status = "waiting" if start is None else "finished" if s.meta("finished") else "locked" if eng.mode() == "lock" else "stopped" if eng.halted() else "user_paused" if eng.mode() == "pause" else \
         "paused" if pause and pause[0]["ts"] > (last or 0) else "running"
     eq = s.q("SELECT ts,value,hold FROM equity ORDER BY ts")
     step = max(1, len(eq) // 1500)

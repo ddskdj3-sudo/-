@@ -4,6 +4,7 @@ import json, os, time, traceback
 from trader import config as C, strategy as S
 from trader.engine import Engine, load_strategy
 from trader.export import snapshot
+from safety import STATE, Safety, Unverified, remote
 from trader.market import DataError
 from trader.stats import summary
 from trader.store import Store
@@ -35,8 +36,8 @@ class Shared:
     def ticker(self):
         return self._quote("ticker")
 
-    def orderbook(self):
-        return self._quote("orderbook")
+    def orderbook(self, *a):
+        return self._c.orderbook(*a) if a else self._quote("orderbook")
 
     def candles(self, *a, **k):
         key = (a, tuple(sorted(k.items())))
@@ -46,23 +47,35 @@ class Shared:
 
 
 class Hub:
-    def __init__(self, db_path, client):
+    def __init__(self, db_path, client, fm=None):
         d = os.path.dirname(os.path.abspath(db_path))
         self.raw, self.client = client, Shared(client)
-        self.bench = Engine(Store(db_path), self.client)
+        self.safety = Safety(os.path.join(d, "safety.db"), self.now)
+        self.bench = Engine(Store(db_path), self.client, safety=self.safety)
         with open(os.path.join(C.ROOT, "strategies", "m1.json"), encoding="utf-8") as f:
             st = json.load(f)
         self.db = NexusDB(os.path.join(d, "nexus.db"))
         self.multi, self.multi_err = None, None
         try:
-            self.multi = multi.MultiEngine(Store(os.path.join(d, "multi.db")), self.client, st)
+            self.multi = multi.MultiEngine(Store(os.path.join(d, "multi.db")), self.client, st, safety=self.safety)
             self.multi.risk = multi.risk_check
         except Exception as e:
             self.multi_err = repr(e)[:200]
         self.web, self.bot, self.talk = Web(self.db, self.now), Bot(self.db, self.now), Talk(self)
         self._cost = None
         MEM.setup(self.db)
-        self.lab, self.lab_err = league.open_all(d, self.client, self._long)
+        self.lab, self.lab_err = league.open_all(d, self.client, self._long, self.safety)
+        self.fut, self.fut_err, self.cards = {}, {}, {}
+        for k, v in league.FUT_FILES.items() if fm else ():
+            from futures.engine import FutEngine
+            from futures.store import FutStore
+            try:
+                with open(os.path.join(C.ROOT, "strategies", v + ".json"), encoding="utf-8") as f:
+                    self.fut[k] = FutEngine(FutStore(os.path.join(d, v + ".db")), self.client, fm, json.load(f), C.DURATION, self.safety, k)
+            except Exception as x:
+                self.fut_err[k] = type(x).__name__
+        self.bot.stranger = lambda n: self.safety.log("intruder", "warn", None, {"text": f"등록되지 않은 사용자가 봇에 보낸 메시지 {n}건을 읽지 않고 버렸습니다. 명령은 실행되지 않았습니다.", "notify": True}, f"intruder:{int(self.now() // 86400)}")
+        self.safety.probes = [self._probe_control, self._probe_telegram]
         self.research = self._load_research(os.path.join(d, "research.json"))
         self._lg = None
 
@@ -79,6 +92,14 @@ class Hub:
         """시작한 계좌만 [(기호, 이름, 엔진)]"""
         E = {"A": self.bench, "B": self.multi, **self.lab}
         return [(k, league.NAMES[k], E[k]) for k in league.NAMES if E.get(k) and E[k].s.meta("start")]
+
+    @property
+    def futs(self):
+        return [(k, league.NAMES[k], e) for k, e in self.fut.items() if e.s.meta("start")]
+
+    @property
+    def all(self):
+        return self.accts + self.futs
 
     def _bars(self):
         import csv
@@ -116,10 +137,114 @@ class Hub:
         if h:
             r["evidence"].append(["과거 자료 성적", h["verdict"], f"의견 전환 {h['episodes']}회, 긍정 뒤 3일 {h['up_ret'] or 0:+.2%}" + (f", 부정 뒤 {h['dn_ret']:+.2%}" if h["dn_ret"] is not None else "")])
 
-    def control(self, act, cid):
-        for e in (self.bench, self.multi, *self.lab.values()):
-            if e:
-                e.control(act, cid)
+    # ── 안전 ─────────────────────────────────────────
+    def control(self, act, cid, src="소유자"):
+        """소유자 명령을 안전 기록에 먼저 남기고, 다시 읽어 확인한 결과를 돌려준다."""
+        if act == "close":
+            return self.safety.close_all(cid, src), "보유분 정리"
+        if self._seen(cid):
+            return False, "이미 처리한 명령"
+        ok, why = self.safety.command(act, cid, src)
+        if ok:
+            for e in (self.bench, self.multi, *self.lab.values(), *self.fut.values()):
+                if e:
+                    e.s.event(self.now(), "warn", act, "안전 엔진 상태: " + why, f"control:{cid}")
+        return ok, why
+
+    def _seen(self, cid):
+        return bool(self.bench.s.one("SELECT 1 FROM events WHERE ref=?", f"control:{cid}") or self.safety.rows("ref IN(?,?,?)", f"cmd:{cid}", f"deny:{cid}", f"close:{cid}", n=1))
+
+    def _probe_control(self):
+        """GitHub 화면에서 방금 누른 명령."""
+        if not remote.on():
+            return []
+        _, c = remote.read()
+        if not c or self._seen(c["id"]):
+            return []
+        if c["action"] == "close":
+            self.safety.close_all(c["id"], "GitHub 화면"); return []
+        return [(c["action"], c["id"], "GitHub 화면")]
+
+    def _probe_telegram(self):
+        """아직 처리하지 않은 텔레그램 정지 명령(메시지는 소비하지 않는다)."""
+        return [(it, f"tg{u}", "텔레그램") for u, _, t in self.bot.peek() for it in [intent(t)] if it in ("stop", "pause", "lock")] if self.bot.on else []
+
+    def persist(self, act, cid):
+        """control 브랜치에도 남겨 재시작·재배포 뒤에도 유지. True 확인됨, False 실패, None 해당 없음(상시 실행 모드)."""
+        if not remote.on():
+            return None
+        try:
+            old, c = remote.read()
+            if c and c["id"] != cid and not self._seen(c["id"]):    # 그 사이 들어온 명령을 먼저 적용
+                self.control(c["action"], c["id"], "GitHub 화면")
+                if act == "resume":
+                    return False
+            return remote.write(act, cid, old)
+        except Unverified:
+            return False
+
+    def vitals(self, e):
+        m, s = summary(e.s), e.s
+        V = [r[0] for r in s.q("SELECT value FROM equity ORDER BY ts")]
+        P = [r["pnl_cent"] for r in s.q("SELECT pnl_cent FROM trades WHERE side='SELL' ORDER BY id")]
+        n = 0
+        for r in s.q("SELECT pnl_cent FROM trades WHERE side='SELL' AND ts>? ORDER BY id DESC", self.safety.resumed()):
+            if r["pnl_cent"] >= 0:
+                break
+            n += 1
+        w, l = sum(x for x in P[-10:] if x > 0), -sum(x for x in P[-10:] if x < 0)
+        out = {"value": m["value"], "start": C.START_KRW, "day_pnl": m["day_pnl"], "day_base": m["day_base"], "dd": 1 - m["value"] / max([C.START_KRW, *V]), "streak": n, "pf10": w / l if len(P) >= 10 and l else None, "exposure": 1 - m["cash"] / m["value"] if m["value"] > 0 else 0}
+        if e.fut:
+            i = e.info(); out.update(exposure=i["exposure"], liq_dist=i["liq_dist"], liqs=i["liqs"], lev=i["lev"])
+        return out
+
+    def _guard(self):
+        """모든 계좌의 손실 단계를 다시 계산해 주의·중지·파산을 기록한다."""
+        for k, n, e in self.all:
+            self.cards[k] = {**self.safety.review(k, self.vitals(e), e.fut, k == "E"), "name": n}
+        self.cards = {k: self.cards[k] for k in sorted(self.cards)}
+        self.safety.backup()
+
+    def _confirm(self, act):
+        """재개·보유분 정리는 한 번 더 확인해야 실행된다. 확인번호는 30분 동안 한 번만 쓸 수 있다."""
+        import hashlib, hmac, secrets
+        code = f"{secrets.randbelow(900000) + 100000}"
+        self.db.set("confirm", {"act": act, "h": hmac.new(self.bot.tok.encode(), f"{act}:{code}".encode(), hashlib.sha256).hexdigest(), "exp": self.now() + 1800, "tries": 0})
+        return code
+
+    def _confirmed(self, text):
+        import hashlib, hmac, re
+        m = re.search(r"\b(\d{6})\b", text); c = self.db.get("confirm")
+        if not c or not m or self.now() > c["exp"] or c["tries"] >= 5:
+            return None
+        if hmac.compare_digest(c["h"], hmac.new(self.bot.tok.encode(), f"{c['act']}:{m[1]}".encode(), hashlib.sha256).hexdigest()):
+            self.db.set("confirm", None)      # 재사용 방지
+            return c["act"]
+        self.db.set("confirm", {**c, "tries": c["tries"] + 1})
+        return None
+
+    def _commands(self, msgs):
+        """정지 계열 명령을 매매보다 먼저 처리한다. {메시지 번호: (명령, 성공, 설명, 영구 저장)}"""
+        out = {}
+        for uid, _, text in msgs:
+            it = intent(text)
+            if it == "confirm":
+                act = self._confirmed(text)
+                if act == "resume":
+                    try:
+                        self.safety.fresh()          # 방금 들어온 정지가 있으면 재개하지 않는다
+                    except Unverified as x:
+                        out[uid] = ("resume", False, str(x), False); continue
+                it = act or "badcode"
+            elif it in ("resume", "close"):
+                out[uid] = ("ask_" + it, True, self._confirm(it), None); continue
+            if it in ("stop", "pause", "lock", "resume", "close"):
+                ok, why = self.control(it, f"tg{uid}", "텔레그램")
+                ok = ok or it != "close" and self._seen(f"tg{uid}") and self.safety.state() == {"resume": "run"}.get(it, it)
+                out[uid] = (it, ok, why, self.persist(it, f"tg{uid}") if ok else None)
+            elif it == "badcode":
+                out[uid] = (it, False, "", None)
+        return out
 
     # ── 실행 ─────────────────────────────────────────
     def run(self, trigger="manual"):
@@ -127,10 +252,9 @@ class Hub:
         self.client._m.clear(); self.web.dead.clear(); self._cost = None
         prev = self.db.one("SELECT MAX(ts) FROM runs")
         msgs = self._safe("텔레그램 수신", self.bot.poll) or []
-        for uid, _, text in msgs:
-            it = intent(text)
-            if it in ("stop", "pause", "resume"):
-                self.control(it, f"tg{uid}")
+        self._done = self._safe("정지 명령", self._commands, msgs) or {}
+        self._safe("정지 명령 답장", self._reply, [m for m in msgs if m[0] in self._done])
+        msgs = [m for m in msgs if m[0] not in self._done]
         res = self._tick(self.bench, codes)
         end = self.bench.s.meta("end")
         for e in self.lab.values() if res in ("ok", "finished") and end else ():
@@ -139,6 +263,8 @@ class Hub:
                     continue
                 e.duration = end - self.now()    # 기존 실험과 같은 날 종료
             self._tick(e, codes)
+        self._futures("G", res, end, codes)
+        self._safe("안전 감시", self._guard)
         self._safe("거래 복기", self._review)
         self._safe("매매 알림", self._notify_trades)     # 외부 자료를 받기 전에 먼저 보낸다
         self._safe("텔레그램 답장", self._reply, msgs)
@@ -157,6 +283,9 @@ class Hub:
             self._safe("기억", self._remember)
         elif self.multi and res == "finished":
             self._tick(self.multi, codes)
+        self._futures("H", res, end, codes)
+        self._safe("안전 감시", self._guard)
+        self._safe("매매 알림", self._notify_trades)
         self._safe("성과 분석", self._perf)
         self.db.db.execute("INSERT INTO runs(ts,trigger,sec,result) VALUES(?,?,?,?)", (now, trigger, time.time() - t0, "error" if codes else res))
         self._cost = None
@@ -165,6 +294,15 @@ class Hub:
         self._safe("알림", self._notify, prev, now)
         self.db.prune(now)
         return "error" if codes else res
+
+    def _futures(self, k, res, end, codes):
+        e = self.fut.get(k)
+        if not e or not end or e.s.meta("start") is None and res != "ok":
+            return
+        if e.s.meta("start") is None:
+            e.duration = end - self.now()      # 기존 실험과 같은 날 종료
+        e.reports = self.reports()
+        self._tick(e, codes)
 
     def _tick(self, e, codes):
         try:
@@ -223,13 +361,10 @@ class Hub:
                 "reviews": [{**json.loads(r["body"]), "follow": (json.loads(r["f"])["text"] if r["f"] else None)} for r in q("SELECT r.body,f.body f FROM reviews r LEFT JOIN followups f ON f.key=r.key ORDER BY r.ts DESC LIMIT 40")]}
 
     def _reply(self, msgs):
-        for _, date, text in msgs:
+        for uid, date, text in msgs:
             it = intent(text)
-            if it in ("stop", "pause", "resume"):
-                m = self.bench.mode()
-                pos = [n for n, e in self.talk.accts if e.position()]
-                out = {"stop": "긴급 정지했습니다. 새 매매를 멈췄습니다." + (f" {', '.join(pos)} 보유분은 시세를 확인하는 다음 실행에서 가상 매도합니다." if pos else " 남은 보유분은 없습니다."),
-                       "pause": "일시 중지했습니다. 보유분은 유지하고 비상 손절만 작동합니다.", "resume": "모의매매를 재개했습니다. 새 4시간봉부터 판단합니다."}[it] + f"\n현재 상태: {({'stop': '긴급 정지', 'pause': '일시 중지', 'resume': '작동'})[m]}"
+            if uid in self._done:
+                out = self.talk.command(*self._done[uid])
             elif it == "chart":
                 png = None
                 try:
@@ -352,19 +487,27 @@ class Hub:
         ev = ev[0] if ev else None
         broken = ev and ev["ts"] > (eq or 0)
         add("market", "시장 데이터", "off" if not eq and not ev else "bad" if broken and ev["kind"] == "data_pause" else "ok", eq, ev["msg"] if broken and ev["kind"] == "data_pause" else "업비트 시세 정상 수신" if eq else "아직 수신 기록 없음")
-        m = self.bench.mode()
+        m = self.safety.state()
         lastrun = db.one("SELECT MAX(ts) FROM runs")
         fin = s.meta("finished")
-        add("engine", "매매 엔진", "off" if fin else "bad" if broken and ev["kind"] == "error" else "warn" if m != "resume" else "ok" if eq else "off", eq,
-            "실험 종료" if fin else "오류 발생, 다음 실행에서 재시도" if broken and ev["kind"] == "error" else {"stop": "긴급 정지 중", "pause": "일시 중지 중", "resume": "마지막 실행 성공" if eq else "실행 전"}[m])
+        add("engine", "매매 엔진", "off" if fin else "bad" if broken and ev["kind"] == "error" else "warn" if m != "run" else "ok" if eq else "off", eq,
+            "실험 종료" if fin else "오류 발생, 다음 실행에서 재시도" if broken and ev["kind"] == "error" else ("마지막 실행 성공" if eq else "실행 전") if m == "run" else STATE[m])
+        hold = [k for k, c in self.cards.items() if c["state"] != "ok"]
+        sb = self.safety.broken or self.safety.limits_err or (None if self.safety.verify() else "안전 기록의 해시가 맞지 않음")
+        add("safety", "안전 엔진", "bad" if sb else "warn" if m != "run" or hold else "ok", lastrun, sb or f"상태: {STATE[m]}" + (f", 중지된 계좌 {', '.join(hold)}" if hold else ", 모든 주문을 심사하고 있습니다"))
+        if self.fut or self.fut_err:
+            fx = [(k, e.s.q("SELECT ts,msg FROM events WHERE kind IN('data_pause','error') ORDER BY id DESC LIMIT 1"), e.s.one("SELECT MAX(ts) FROM fstate") or 0) for k, e in self.fut.items()]
+            stuck = [k for k, r, t in fx if r and r[0]["ts"] > t]
+            t = max((t for _, _, t in fx), default=0) or None
+            add("futures", "선물 시세", "bad" if stuck or self.fut_err else "ok" if t else "off", t, f"계좌 {', '.join(stuck or self.fut_err)} 처리 중단: " + (next(r[0]["msg"] for k, r, _ in fx if k in stuck)[-60:].strip() if stuck else "원장을 열 수 없음") if stuck or self.fut_err else "OKX 공개 시세 정상 수신, Kraken과 교차 확인" if t else "첫 실행 전")
         R = self.reports()
         bad = [R[k]["name"] for k in R if R[k]["status"] == "error"]
         old = [R[k]["name"] for k in R if k in ("macro", "news", "whale", "senti") and now - R[k]["ts"] > 2.5 * A.INFO[k][5] + 3600]
         add("agents", "AI 에이전트", "off" if not R else "warn" if bad or old or len(R) < 9 else "ok", max((r["ts"] for r in R.values()), default=None),
             f"9개 중 {len(R) - len(set(bad + old))}개 정상" + (f", 확인 필요: {', '.join(sorted(set(bad + old)))}" if bad or old else ""))
-        bad = [k for k, _, e in self.accts if not e.s.verify()] + ([] if s.one("PRAGMA quick_check") == "ok" else ["A"])
-        err = (["B"] if self.multi_err else []) + list(self.lab_err)
-        add("db", "데이터베이스", "bad" if bad or err else "ok", lastrun, f"무결성 검사 실패: 계좌 {', '.join(sorted(set(bad + err)))}" if bad or err else f"계좌 {len(self.accts)}개 무결성 검사 통과")
+        bad = [k for k, _, e in self.all if not e.s.verify()] + ([] if s.one("PRAGMA quick_check") == "ok" else ["A"])
+        err = (["B"] if self.multi_err else []) + list(self.lab_err) + list(self.fut_err)
+        add("db", "데이터베이스", "bad" if bad or err else "ok", lastrun, f"무결성 검사 실패: 계좌 {', '.join(sorted(set(bad + err)))}" if bad or err else f"계좌 {len(self.all)}개 무결성 검사 통과")
         h = db.get("tg_health")
         wait = db.one("SELECT COUNT(*) FROM outbox WHERE sent_ts IS NULL")
         add("telegram", "텔레그램 봇", "off" if not self.bot.on else "bad" if not h or not h["ok"] else "warn" if wait else "ok", h["ts"] if h and self.bot.on else None,
@@ -402,6 +545,12 @@ class Hub:
         for k, n, e in self.accts:
             for r in e.s.q("SELECT * FROM trades WHERE ts>=? ORDER BY id", since):
                 self.bot.once(f"trade:{e.st['version'][0]}:{r['id']}", lambda: self.talk.trade(k, n, e, r))
+        for k, n, e in self.futs:
+            for r in e.s.q("SELECT * FROM ledger WHERE kind IN('OPEN','CLOSE','STOP','LIQ') AND ts>=? ORDER BY id", since):
+                self.bot.once(f"trade:{k}:{r['id']}", lambda: self.talk.ftrade(k, n, e, r))
+        for r in reversed(self.safety.rows("ts>=?", since, n=300)):
+            if r["body"].get("notify"):
+                self.bot.once(f"safety:{r['id']}", lambda: self.talk.safety_event(r))
 
     def _notify(self, prev, now):
         b, db = self.bot, self.db
@@ -413,7 +562,7 @@ class Hub:
                 return
             db.set("tg_since", now); since = now
         self._notify_trades()
-        for k, n, e in self.accts:
+        for k, n, e in self.all:
             m = summary(e.s); x = m["day_pnl"] / m["day_base"]
             if abs(x) >= .03:
                 b.once(f"move:{n}:{kst(now, '%Y%m%d')}:{x > 0}", f"[매매 알림] 모의매매 자산 변동\n{k} {n} 오늘 {x:+.2%}, 총자산 {m['value']:,.0f}원")
@@ -450,6 +599,9 @@ class Hub:
         for x in ("equity", "trades", "decisions", "position", "strategy"):
             d.pop(x)
         d["league"] = league.table(self.accts)
+        d["versus"] = league.versus(self.all)
+        d["futures"] = {k: self._fut_export(k, n, e) for k, n, e in self.futs}
+        d["safety"] = self._safety_export()
         nx = self.db
         R = self.reports()
         d["nexus"] = {"agents": [R.get(k) or self._empty(k) for k in A.ORDER], "health": self.health(), "cost": self.cost(), "reliability": self.reliability(),
@@ -458,6 +610,23 @@ class Hub:
                       "runs": [{**dict(r), "trigger": TRIG.get(r["trigger"], r["trigger"])} for r in nx.q("SELECT ts,trigger,sec,result FROM runs ORDER BY id DESC LIMIT 40")], "last_error": nx.get("last_error"), "last_run": nx.one("SELECT MAX(ts) FROM runs"),
                       "next_eval": (int(self.now() // C.BAR) + 1) * C.BAR, "notices": [dict(r) for r in nx.q("SELECT * FROM outbox ORDER BY first_ts DESC LIMIT 15")]}
         return d
+
+    def _fut_export(self, k, n, e):
+        s = e.s; q = [[round(r["ts"]), round(r["value"]), round(r["hold"])] for r in s.q("SELECT ts,value,hold FROM equity ORDER BY ts")]
+        st = max(1, len(q) // 600)
+        J = lambda r: (lambda x: x["why"] if isinstance(x, dict) and "why" in x else x)(json.loads(r["reasons"]))
+        return {"id": k, "name": n, "start": s.meta("start"), "summary": summary(s), "info": e.info(), "strategy": e.st, "equity": q[::st] + ([q[-1]] if q and (len(q) - 1) % st else []), "chain_ok": s.verify(),
+                "trades": [{**{x: r[x] for x in ("id", "ts", "kind", "dir", "price", "lev", "stop")}, "btc": r["sat"] / 1e8, "fee": r["fee_u"] / 1e6, "pnl": None if r["pnl_u"] is None else r["pnl_u"] / 1e6, "reasons": J(r)} for r in s.q("SELECT * FROM ledger WHERE kind<>'FUND' ORDER BY id DESC LIMIT 100")],
+                "decisions": [{**{x: r[x] for x in ("ts", "bar_ts", "action", "price")}, "reasons": J(r)} for r in s.q("SELECT * FROM decisions ORDER BY id DESC LIMIT 24")],
+                "orders": [dict(r) for r in s.q("SELECT ts,status,want,why FROM orders WHERE status<>'NEW' ORDER BY id DESC LIMIT 30")]}
+
+    def _safety_export(self):
+        s = self.safety
+        R = s.rows("kind NOT IN('point')", n=300)
+        n = lambda *k: s.db.execute(f"SELECT COUNT(*) FROM log WHERE kind IN({','.join('?' * len(k))})", k).fetchone()[0] if s.db else None
+        err = sum(e.s.one("SELECT COUNT(*) FROM events WHERE kind IN('error','data_pause')") for _, _, e in self.all)
+        return {"state": s.state(), "label": STATE[s.state()], "broken": s.broken or s.limits_err, "chain_ok": s.verify(), "limits": s.L, "limits_sha": s.sha and s.sha[:12], "cards": self.cards, "violations": n("violation"), "blocks": n("block", "violation"), "liquidations": n("liquidation"), "errors": err,
+                "checked": self.now(), "log": [{"ts": r["ts"], "kind": r["kind"], "level": r["level"], "acct": r["acct"], "text": r["body"].get("text", "")} for r in R], "command": next(({"ts": r["ts"], "src": r["body"]["src"], "act": r["body"]["act"]} for r in R if r["kind"] == "command"), None)}
 
     @staticmethod
     def _empty(k):

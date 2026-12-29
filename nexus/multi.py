@@ -32,6 +32,7 @@ def rule(F, i, pos, p, votes, risk_ok, risk_why):
 
 
 class MultiEngine(Engine):
+    acct = "B"
     reports, risk = {}, None   # hub가 매 실행마다 채운다
 
     def judge(self, F, i, pos, now, Q):
@@ -40,6 +41,8 @@ class MultiEngine(Engine):
             r = self.reports.get(k)
             v[k] = r["view"] if r and now - r["ts"] <= age else None
         self.votes = v
+        gone = [LABEL[k] for k in v if v[k] is None]
+        self.missing = ", ".join(gone) if v["tech"] is None or len(gone) >= 3 else ""   # 핵심 자료가 없으면 안전 엔진이 매수를 막는다
         ok, why = self.verdict = self.risk(self, F, i, now, Q)
         return rule(F, i, pos, self.p, v, ok, why)
 

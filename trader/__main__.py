@@ -6,6 +6,7 @@ import argparse, json, os, sys
 from . import config as C
 from nexus.hub import Hub
 from .market import Upbit
+from futures.market import Okx
 
 
 def write(path, obj):
@@ -31,6 +32,10 @@ def records(hub, d):
             f.write(r["body"])
     for t in ("memory", "outcomes", "lessons", "reviews", "followups"):
         lines(os.path.join(d, "memory", t + ".jsonl"), hub.db.q(f"SELECT * FROM {t} ORDER BY 1,2"))
+    lines(os.path.join(d, "safety.jsonl"), hub.safety.rows("kind<>'point'", n=100000)[::-1])
+    for k, e in hub.fut.items():
+        for t in ("ledger", "decisions", "orders", "strategy_versions"):
+            lines(os.path.join(d, f"{k}-{e.st['version']}", t + ".jsonl"), e.s.q(f"SELECT * FROM {t} ORDER BY ts"))
     for sub, e in (("", hub.bench), ("multi", hub.multi), *((f"{k}-{e.st['version']}", e) for k, e in hub.lab.items())):
         for t in ("trades", "decisions", "strategy_versions") if e else ():
             lines(os.path.join(d, sub, t + ".jsonl"), e.s.q(f"SELECT * FROM {t} ORDER BY ts"))
@@ -47,7 +52,8 @@ def main():
     a.add_argument("--host", default="127.0.0.1")
     a.add_argument("--port", type=int, default=int(os.environ.get("PORT", 8787)))
     a = a.parse_args()
-    hub = Hub(a.db, Upbit())
+    u = Upbit()
+    hub = Hub(a.db, u, Okx(u) if not os.environ.get("NEXUS_NO_FUTURES") else None)
     if a.cmd == "verify":
         print("기록 해시 정상")
     elif a.cmd == "serve":
@@ -55,9 +61,12 @@ def main():
         serve(hub, a.host, a.port)
     else:
         if a.control and os.path.exists(a.control):
-            with open(a.control, encoding="utf-8") as f:
-                c = json.load(f)
-            hub.control(c["action"], c["id"])
+            try:
+                with open(a.control, encoding="utf-8") as f:
+                    c = json.load(f)
+                hub.control(c["action"], str(c["id"]), "GitHub 화면")
+            except (ValueError, KeyError, TypeError) as e:      # 읽을 수 없는 정지 명령은 무시하지 않고 멈춘다
+                hub.control("stop", "badcontrol", "안전 엔진"); print("정지 명령 파일 오류:", type(e).__name__)
         r = hub.run(os.environ.get("TRIGGER") or "manual")
         print("결과:", r)
         if a.out:

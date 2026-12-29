@@ -2,6 +2,7 @@
 import hashlib, json, math, os, time, traceback
 from . import config as C, strategy as S
 from .market import DataError
+from safety import Safety, SafetyBlock
 
 SAT = 100_000_000
 
@@ -15,28 +16,29 @@ def load_strategy():
 
 
 class Engine:
-    def __init__(self, store, client, strategy=None, duration=C.DURATION):
+    acct, missing, fut = "A", "", False
+
+    def __init__(self, store, client, strategy=None, duration=C.DURATION, safety=None):
         self.s, self.m, self.st, self.duration = store, client, strategy or load_strategy(), duration
+        self.safety = safety or Safety(os.path.join(os.path.dirname(os.path.abspath(store.path)), "safety.db"), client.now)   # 안전 엔진 없이는 만들 수 없다
         self.p = self.st["params"]
         if not store.verify():
             raise RuntimeError("거래 기록 해시가 맞지 않습니다. 기록이 변경됐을 수 있어 중단합니다.")
 
     # ── 상태 ─────────────────────────────────────────
     def mode(self):
-        """마지막 사용자 명령: resume(정상) / pause(신규 판단만 중지) / stop(전량 매도 후 중지)"""
-        r = self.s.q("SELECT kind FROM events WHERE kind IN('stop','resume','pause') ORDER BY id DESC LIMIT 1")
-        return r[0]["kind"] if r else "resume"
+        """안전 엔진의 현재 상태: resume(정상) / pause(신규 진입만 중지) / stop(자동매매 전체 중지) / lock(잠금)"""
+        return {"run": "resume"}.get(self.safety.state(), self.safety.state())
 
     def halted(self):
-        return self.mode() == "stop"
+        return self.mode() in ("stop", "lock")
 
     def control(self, action, cid, ts=None):
-        """긴급 정지/재개. 같은 id는 한 번만 반영된다."""
-        msg = {"stop": "긴급 정지: 신규 매매 중단, 보유분은 가상 매도", "resume": "사용자가 가상매매를 재개함",
-               "pause": "일시 중지: 새 판단을 멈추고 보유분은 유지(비상 손절만 작동)"}.get(action)
-        if not msg:
-            raise ValueError("stop, pause, resume만 가능합니다")
-        self.s.event(ts or self.m.now(), "warn", action, msg, f"control:{cid}")
+        """정지 상태의 원본은 안전 엔진에 있다. 여기서는 계좌 기록에 사본만 남긴다. 같은 id는 한 번만 반영된다."""
+        ok, why = self.safety.command(action, cid, "소유자")
+        if ok:
+            self.s.event(ts or self.m.now(), "warn", action, "안전 엔진 상태: " + why, f"control:{cid}")
+        return ok
 
     def position(self):
         """마지막 매수 이후 보유 상태를 원장과 봉에서 복원한다."""
@@ -121,15 +123,19 @@ class Engine:
 
     def _buy(self, key, now, frac, Q, reasons):
         cash, sat, _ = self.s.balance(C.START_KRW * 100)
+        if self.safety.L:
+            frac = min(frac, self.safety.cap(self.acct, self, False))   # 주의 단계면 크기를 줄인다
         spend = math.floor(cash * frac) // 100  # 원 단위 내림
         if sat > 0 or spend < C.MIN_ORDER:
             return False
         q, px, fee = self.fill_buy(spend, Q["asks"], self.slip())
+        self.safety.check(self.acct, {"entry": True, "key": key, "cost": spend, "notional": spend, "cash": cash / 100, "equity": cash / 100 + sat / SAT * Q["bid"], "price": px, "krw": Q["price"], "missing": self.missing}, self)
         self.s.add_trade(key=key, ts=now, side="BUY", version=self.st["version"], price=px, ref_price=Q["mid"], sat=q,
                          d_cent=-spend * 100, fee_cent=round(fee * 100), pnl_cent=None, reasons=json.dumps(reasons, ensure_ascii=False))
         return True
 
-    def _sell(self, key, now, pos, Q, reasons):
+    def _sell(self, key, now, pos, Q, reasons, protective=False):
+        self.safety.check(self.acct, {"entry": False, "protective": protective, "key": key}, self)
         krw, px, fee = self.fill_sell(pos["sat"], Q["bids"], self.slip())
         net = math.floor((krw - fee) * 100)
         self.s.add_trade(key=key, ts=now, side="SELL", version=self.st["version"], price=px, ref_price=Q["mid"], sat=-pos["sat"],
@@ -166,23 +172,26 @@ class Engine:
                 s.set_meta("finished", now)
                 s.event(now, "info", "finish", "30일 실험 종료. 이후 매매하지 않음", "finish")
             return "finished"
+        if not self.safety.integrity(self.acct, self):
+            raise DataError("거래 원장이 지난 실행의 기록과 맞지 않음")
         self._candles(now)
         Q = self._quote(now)
         self._version(now)
+        self.safety.attach(s, now)
         if end is None:
             s.set_meta("start", now); s.set_meta("end", now + self.duration)
             q, px, fee = self.fill_buy(C.START_KRW, Q["asks"], self.slip())
             s.set_meta("hold", {"sat": q, "price": px, "fee": fee})
             s.event(now, "info", "start", f"실험 시작. 가상 원금 {C.START_KRW:,}원", "start")
         pos = self.position()
-        if self.halted():
-            if pos:
-                self._sell(f"estop:{pos['id']}", now, pos, Q, [["긴급 정지", True, "사용자 요청으로 전량 가상 매도"]])
-        else:
-            if pos and Q["bid"] <= S.hard_stop(pos, self.p):
-                self._sell(f"hardstop:{pos['id']}", now, pos, Q, [["비상 손절", True, f"매수가 대비 -{self.p['hard_stop']:.0%} 도달 (현재 매수호가 {S.won(Q['bid'])})"]])
+        if pos and self.p["family"] != "hold" and self.safety.close_wanted(pos["ts"]):
+            self._sell(f"owner:{pos['id']}", now, pos, Q, [["소유자 정리 명령", True, "소유자가 확인한 보유분 정리"]], True)
+            pos = None
+        if pos or not self.halted():
+            if pos and Q["bid"] <= S.hard_stop(pos, self.p):     # 보호 손절은 정지 중에도 유지한다
+                self._sell(f"hardstop:{pos['id']}", now, pos, Q, [["비상 손절", True, f"매수가 대비 -{self.p['hard_stop']:.0%} 도달 (현재 매수호가 {S.won(Q['bid'])})"]], True)
                 pos = None
-            if self.mode() != "pause":
+            if not self.halted():
                 self._decide(now, pos, Q)
         self._snapshot(now, Q)
         self._reports(now)
@@ -209,11 +218,14 @@ class Engine:
         bars = [tuple(r) for r in s.q("SELECT * FROM (SELECT ts,o,h,l,c,v FROM candles ORDER BY ts DESC LIMIT 1000) ORDER BY ts")]
         F = S.Features(bars)
         act, frac, why = self.judge(F, len(F) - 1, pos, now, Q)
-        if act == "BUY":
-            if not self._buy(f"{self.st['version']}:{bar}:BUY", now, frac, Q, why):
-                act = "WAIT"
-        elif act == "SELL":
-            self._sell(f"{self.st['version']}:{bar}:SELL", now, pos, Q, why)
+        try:
+            if act == "BUY":
+                if not self._buy(f"{self.st['version']}:{bar}:BUY", now, frac, Q, why):
+                    act = "WAIT"
+            elif act == "SELL":
+                self._sell(f"{self.st['version']}:{bar}:SELL", now, pos, Q, why)
+        except SafetyBlock as x:
+            act, why = "HOLD" if pos else "WAIT", [*why, ("안전 엔진 승인", False, str(x))]
         s.add_decision(bar_ts=bar, ts=now, version=self.st["version"], action=act, price=Q["price"], reasons=json.dumps(why, ensure_ascii=False))
 
     def judge(self, F, i, pos, now, Q):

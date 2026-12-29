@@ -1,0 +1,9 @@
+{
+  "version": "h1",
+  "name": "멀티 에이전트 선물(롱·숏)",
+  "created": "2026-12-29",
+  "summary": "현물 B와 같은 에이전트 투표를 양방향으로 씁니다. 기술 분석이 긍정이고 합계 +2 이상이면 롱, 부정이고 -2 이하면 숏입니다. 격리마진 최대 2배이고 안전 엔진이 모든 주문을 심사합니다.",
+  "params": {"family": "votes", "weights": {"tech": 2, "macro": 1, "news": 1, "whale": 1, "senti": 1}, "enter": 2, "leave": -2, "atr_k": 4.5, "stop_atr": 3.0, "target_vol": 0.35, "lev": 2, "hard_stop": 0.12},
+  "evidence": "research/results/futures.json",
+  "change_note": "현물 B의 값을 그대로 양방향으로 옮긴 실험용 계좌. 과거 자료로는 기술 분석 투표만 검증할 수 있었고 전체 기간(2021-2026) 수익은 거의 0%, 최대 낙폭은 41%였음."
+}

@@ -8,7 +8,7 @@ tip() { # 브랜치가 확실히 없을 때만 빈 값. 통신 오류면 중단(
   if [ $rc = 0 ]; then echo "${o%%[[:space:]]*}"; elif [ $rc != 2 ]; then echo "원격 저장소 확인 실패($rc)" >&2; return 1; fi; }
 get() { git fetch -q --depth 1 origin "$1"; git cat-file blob "$1:$2" > "$3"; }
 S=$(tip state); R=$(tip records); K=$(tip control)
-FILES="trader.db trader.db.bak multi.db multi.db.bak nexus.db c1.db d1.db e1.db f1.db"
+FILES="trader.db trader.db.bak multi.db multi.db.bak nexus.db c1.db d1.db e1.db f1.db safety.db safety.db.bak g1.db g1.db.bak h1.db h1.db.bak c1.db.bak d1.db.bak e1.db.bak f1.db.bak"
 if [ -n "$S" ]; then get "$S" trader.db state/trader.db   # 기존 실험 원장은 반드시 있어야 한다
   for f in $FILES; do if git cat-file -e "$S:$f" 2>/dev/null; then git cat-file blob "$S:$f" > "state/$f"; fi; done
 elif [ -n "$R" ]; then echo "기록은 있는데 DB가 없습니다. 새 실험을 시작하지 않고 중단합니다." >&2; exit 1; fi

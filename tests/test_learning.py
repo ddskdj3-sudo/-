@@ -23,7 +23,8 @@ def test_six_independent_accounts(tmp_path):
     assert E.s.one("SELECT COUNT(*) FROM trades") == 1 and E.s.balance(C.START_KRW * 100)[0] == 0
     ends = [e.s.meta("end") for _, _, e in A]; assert max(ends) - min(ends) < 2
     h.control("stop", "x"); m.t += 60; h.run()
-    assert E.position() and h.lab["C"].halted() and not E.halted()      # 비교 기준은 정지하지 않는다
+    assert E.position() and h.lab["C"].halted()
+    h.control("close", "y"); m.t += 60; h.run(); assert E.position()      # 비교 기준은 정리 명령에서도 팔지 않는다
     assert h.export()["accounts"].keys() == set("ABCDEF")
 
 

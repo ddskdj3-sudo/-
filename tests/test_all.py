@@ -159,7 +159,9 @@ def test_emergency_stop(tmp_path):
     e, m = make(tmp_path, buy_bar() + 1)
     e.tick(); assert e.position()
     e.control("stop", "a"); m.t += 60; e.tick(); e.tick()
-    assert e.position() is None and e.s.one("SELECT COUNT(*) FROM trades") == 2
+    assert e.position() and e.s.one("SELECT COUNT(*) FROM trades") == 1      # 정지는 보유분을 몰래 팔지 않는다
+    e.safety.close_all("c", "시험"); e.tick(); e.tick()
+    assert e.position() is None and e.s.one("SELECT COUNT(*) FROM trades") == 2      # 확인된 정리 명령으로만 정리
     n = e.s.one("SELECT COUNT(*) FROM decisions")
     m.t += C.BAR; e.tick(); assert e.s.one("SELECT COUNT(*) FROM decisions") == n
     assert snapshot(e)["status"] == "stopped"
@@ -211,6 +213,7 @@ def test_changed_strategy_requires_new_version(tmp_path):
 def test_no_real_trading_code():
     src = "".join(open(os.path.join(ROOT, "trader", f), encoding="utf-8").read() for f in os.listdir(os.path.join(ROOT, "trader")) if f.endswith(".py"))
     src += "".join(open(os.path.join(ROOT, "nexus", f), encoding="utf-8").read() for f in os.listdir(os.path.join(ROOT, "nexus")) if f.endswith(".py"))
+    src += "".join(open(os.path.join(ROOT, d, f), encoding="utf-8").read() for d in ("safety", "futures", "lab") for f in os.listdir(os.path.join(ROOT, d)) if f.endswith(".py"))
     src = src.replace('h["Authorization"] = "Bearer " + os.environ["GITHUB_TOKEN"]', "").replace('"Authorization": "Bearer " + os.environ["GITHUB_TOKEN"]', "")   # GitHub 자체 토큰 두 곳만 예외
     for w in (r"v1/orders?\b", r"Authorization", r"access_key", r"secret_key", r"\bjwt\b", r"v1/withdraws", r"v1/accounts"):
         assert not re.search(w, src), w
@@ -234,7 +237,11 @@ def test_server(tmp_path):
         urllib.request.urlopen(urllib.request.Request(u + "/api/control", b'{"action":"stop"}'))
     r = urllib.request.Request(u + "/api/control", b'{"action":"stop"}', {"X-Paper-Trader": "1"})
     d = json.load(urllib.request.urlopen(r))
-    assert d["status"] == "stopped" and d["accounts"]["A"]["position"] is None
+    assert d["status"] == "stopped" and d["accounts"]["A"]["position"]
+    call = lambda b: json.load(urllib.request.urlopen(urllib.request.Request(u + "/api/control", b.encode(), {"X-Paper-Trader": "1"})))
+    with pytest.raises(urllib.error.HTTPError):      # 확인 없는 정리 거부
+        call('{"action":"close"}')
+    assert call('{"action":"close","confirm":"확인"}')["accounts"]["A"]["position"] is None
     with pytest.raises(SystemExit):
         serve(e, "0.0.0.0", 1)
 

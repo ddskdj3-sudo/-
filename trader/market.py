@@ -41,8 +41,8 @@ class Upbit:
         t = self._get("ticker", markets=C.MARKET)[0]
         return {"price": float(t["trade_price"]), "ts": t["trade_timestamp"] / 1000}
 
-    def orderbook(self):
-        o = self._get("orderbook", markets=C.MARKET)[0]
+    def orderbook(self, market=C.MARKET):
+        o = self._get("orderbook", markets=market)[0]
         u = o["orderbook_units"]
         return {"ts": o["timestamp"] / 1000, "asks": [(float(x["ask_price"]), float(x["ask_size"])) for x in u],
                 "bids": [(float(x["bid_price"]), float(x["bid_size"])) for x in u]}

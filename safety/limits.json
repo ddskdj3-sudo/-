@@ -1,0 +1,9 @@
+{
+ "안내": "소유자만 바꾸는 안전 한도입니다. 에이전트와 텔레그램 명령으로는 바꿀 수 없습니다. 비율은 0.06 = 6%입니다. [주의, 중지] 순서입니다.",
+ "version": "2026-12-29",
+ "bankrupt": 0.10,
+ "spot": {"daily": [0.03, 0.06], "total": [0.12, 0.20], "drawdown": [0.12, 0.20], "streak": [3, 5], "exposure_max": 1.0, "entries_day": 3},
+ "futures": {"daily": [0.03, 0.06], "total": [0.10, 0.18], "drawdown": [0.10, 0.18], "streak": [3, 5], "exposure_max": 1.0, "entries_day": 2,
+  "leverage_max": 2, "margin_max": 0.5, "risk_trade": 0.025, "liq_distance_min": 0.25, "liq_warn": 0.15, "liq_exit": 0.08, "liq_count": 2,
+  "cooldown_loss_h": 12, "cooldown_liq_h": 72, "spread_max": 0.001, "mark_gap": 0.01}
+}

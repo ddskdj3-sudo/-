@@ -2,10 +2,15 @@
 import json, time
 from trader import config as C, strategy as S
 from trader.stats import summary
+from safety import STATE
 from . import families as FM, league, memory as MEM
 from .agents import INFO, ORDER, important
 
-ACT = {"BUY": "매수", "SELL": "매도", "HOLD": "보유 유지", "WAIT": "현금 대기"}
+ACT = {"BUY": "매수", "SELL": "매도", "HOLD": "보유 유지", "WAIT": "현금 대기", "LONG": "롱 진입", "SHORT": "숏 진입", "EXIT": "포지션 종료"}
+FK = {"OPEN": "진입", "CLOSE": "종료", "STOP": "보호 손절", "LIQ": "강제청산"}
+usd = lambda x: f"{x:,.2f} USDT"
+def why_of(r):
+    x = json.loads(r["reasons"]); return x["why"] if isinstance(x, dict) else x
 won = lambda x: f"{x:,.0f}원"
 sw = lambda x: "0원" if round(x) == 0 else f"{x:+,.0f}원"
 pc = lambda x: f"{x:+.2%}" if abs(x) >= 5e-5 else "0.00%"
@@ -20,7 +25,7 @@ class Talk:
 
     @property
     def accts(self):
-        return [(f"{k} {n}", e) for k, n, e in self.h.accts]
+        return [(f"{k} {n}", e) for k, n, e in self.h.all]
 
     def answer(self, it):
         if it is None:
@@ -68,7 +73,7 @@ class Talk:
             d0 = (self.h.now() + C.KST) // 86400 * 86400 - C.KST
             R = e.s.q("SELECT * FROM trades WHERE side='SELL' AND ts>=?", d0)
             L.append(f"• {n}: 오늘 {sw(m['day_pnl'])}")
-            L += [f"   {kst(r['ts'])} 매도 손익 {sw(r['pnl_cent'] / 100)}. " + "; ".join(x[0] for x in json.loads(r["reasons"]) if x[1]) for r in R]
+            L += [f"   {kst(r['ts'])} 매도 손익 {sw(r['pnl_cent'] / 100)}. " + "; ".join(x[0] for x in why_of(r) if x[1]) for r in R]
             if m["btc"]:
                 L.append(f"   보유분 평가손익 {sw(m['unrealized'])} (평균 매수가 {won(m['avg_price'])})")
         return "\n".join(["오늘 손실 원인"] + L + [self._asof()])
@@ -84,6 +89,9 @@ class Talk:
         L = ["현재 보유"]
         for n, e in self.accts:
             m, p = summary(e.s), e.position()
+            if e.fut:
+                i = e.info()["pos"]
+                L.append(f"• {n}: " + (self._fpos(i) if i else f"포지션 없음, 가상 잔고 {won(m['value'])}")); continue
             L.append(f"• {n}: 비트코인 {m['btc']:.8f}, 평균 매수가 {won(p['price'])}, 평가손익 {sw(m['unrealized'])}, 비상 손절선 {won(S.hard_stop(p, e.p)) if e.p['hard_stop'] < 1 else '없음'}" if p else f"• {n}: 비트코인 없음, 현금 {won(m['cash'])}")
         return "\n".join(L + [self._asof()])
 
@@ -92,7 +100,7 @@ class Talk:
         for n, e in self.accts:
             R = e.s.q("SELECT * FROM trades ORDER BY id DESC LIMIT 6")
             L.append(f"\n[{n}]" + ("" if R else " 거래 없음"))
-            L += [f"• {kst(r['ts'])} {ACT[r['side']]} {won(r['price'])}, {won(abs(r['d_cent']) / 100)}" + (f", 손익 {sw(r['pnl_cent'] / 100)}" if r["pnl_cent"] is not None else "") for r in R]
+            L += [f"• {kst(r['ts'])} {(('롱 ' if r['dir'] > 0 else '숏 ') + FK[r['kind']]) if e.fut else ACT[r['side']]} {won(r['price'])}, {won(abs(r['d_cent']) / 100)}" + (f", 손익 {sw(r['pnl_cent'] / 100)}" if r["pnl_cent"] is not None else "") for r in R]
         return "\n".join(L)
 
     def a_agents(self):
@@ -134,9 +142,9 @@ class Talk:
 
     def a_why(self):
         L = ["최근 판단 이유"]
-        md = self.h.bench.mode()
-        if md != "resume":
-            L.append({"stop": "현재 긴급 정지 상태라 새 판단을 하지 않습니다.", "pause": "현재 일시 중지 상태라 새 판단을 하지 않습니다."}[md])
+        md = self.h.safety.state()
+        if md != "run":
+            L.append(f"현재 '{STATE[md]}' 상태입니다.")
         for n, e in self.accts:
             r = e.s.q("SELECT * FROM decisions ORDER BY id DESC LIMIT 1")
             if r:
@@ -157,16 +165,136 @@ class Talk:
         return self.daily(kst(self.h.now(), "%Y-%m-%d"), "현재 시점")
 
     # ── 순위와 비교 ───────────────────────────────────
+    # ── 안전 ─────────────────────────────────────────
+    def command(self, act, ok, why, saved):
+        """정지·재개 답장. 저장된 상태를 다시 읽은 결과로만 말한다."""
+        s = self.h.safety; st = s.state()
+        if act.startswith("ask_"):
+            w = act[4:]
+            if w == "resume" and st == "lock":
+                return "잠금 상태라 텔레그램으로는 재개할 수 없습니다.\nGitHub 저장소 → Actions → 긴급 정지 → unlock을 실행한 뒤 다시 /resume 을 보내 주세요."
+            L = [f"[안전] {'매매 재개' if w == 'resume' else '보유분 전체 정리'}를 요청하셨습니다. 아직 실행하지 않았습니다.", f"현재 상태: {STATE[st]}"]
+            hold = [f"• {k} {c['name']}: {'; '.join(c['why'])}" for k, c in self.h.cards.items() if c["state"] != "ok"]
+            pos = [n for n, e in self.accts if e.position() and e.p["family"] != "hold"]
+            if w == "resume":
+                L += ["중지된 계좌가 있습니다. 원인을 확인해 주세요."] + hold + ["누적 손실·낙폭·청산 횟수로 멈춘 계좌는 재개해도 풀리지 않고, 파산한 계좌는 다시 시작하지 않습니다."] if hold else ["중지된 계좌는 없습니다."]
+            else:
+                L += [f"대상: {', '.join(pos)}" if pos else "정리할 보유분이 없습니다.", "단순 보유(E) 계좌는 비교 기준이라 정리하지 않습니다."]
+            return "\n".join(L + ["", "실행하려면 30분 안에 아래 문장을 그대로 보내 주세요.", f"확인 {why}"])
+        if act == "badcode":
+            return "확인번호가 맞지 않거나 30분이 지났습니다. 아무것도 바꾸지 않았습니다. /resume 또는 /close 부터 다시 보내 주세요."
+        if not ok:
+            return f"[안전] 명령을 적용하지 못했습니다.\n이유: {why}\n현재 상태: {STATE[st]}"
+        keep = [f"{n}({e.info()['pos']['label'] + ' ' + format(e.info()['pos']['lev'], 'g') + '배' if e.fut else '현물'})" for n, e in self.accts if e.position() and e.p["family"] != "hold"]
+        body = {"stop": "자동매매 전체를 중지했습니다. 새 진입과 전략에 따른 매도를 모두 멈춥니다.", "lock": "잠갔습니다. 자동매매 전체를 멈췄고, GitHub 화면에서만 풀 수 있습니다.", "pause": "새 진입을 멈췄습니다. 이미 보유한 것의 손절과 매도는 계속 작동합니다.",
+                "resume": "매매를 재개했습니다. 다음 4시간봉부터 판단합니다.", "close": "보유분 정리를 확인했습니다. 이번 실행에서 가상 체결하고 결과를 따로 알려드립니다."}[act]
+        L = ["[안전] " + body, f"다시 읽어 확인한 상태: {STATE[st]}"]
+        if act in ("stop", "lock", "pause"):
+            L += ["대기 중인 진입 주문: 없음(남아 있으면 자동 취소)", "남아 있는 보유분: " + (", ".join(keep) or "없음")]
+            if keep and act != "pause":
+                L.append("보유분은 팔지 않았습니다. 보호 손절과 청산 감시는 계속합니다. 모두 정리하려면 /close 를 보내 주세요.")
+        L.append({True: "영구 저장: 확인됨(재시작·재배포 뒤에도 유지)", False: "주의: 이번 실행에는 적용됐지만 두 번째 저장소에는 저장을 확인하지 못했습니다. GitHub의 '긴급 정지' 화면에서도 한 번 눌러 주세요.", None: "영구 저장: 이 컴퓨터의 안전 기록에 저장됨"}[saved])
+        return "\n".join(L)
+
+    def safety_event(self, r):
+        b, k = r["body"], r["acct"]
+        T = {"command": "상태 변경", "close": "보유분 정리 확인", "warn": "손실·위험 경고", "suspend": "[긴급] 계좌 중지", "bankrupt": "[긴급] 실험 영구 종료", "liquidation": "[긴급] 강제청산", "violation": "한도 초과 주문 차단", "block": "주문 차단", "limits": "안전 한도 변경", "recover": "[긴급] 안전 기록 복구",
+             "blind": "[긴급] 위험 확인 불가", "reconcile": "주문 정리", "intruder": "보안: 미등록 접근 차단"}
+        st = self.h.safety.state(); L = [f"[안전] {T.get(r['kind'], r['kind'])}", f"시각: {kst(r['ts'], '%Y-%m-%d %H:%M:%S')} KST", b["text"]]
+        c = self.h.cards.get(k); ok = st == "run"
+        if c:
+            L += ["", f"계좌: {k} {c['name']}", f"가상 잔고: {won(c['value'])}", f"손익: 오늘 {pc(c['day'])}, 누적 {pc(c['ret'])}", f"현재 노출: 자산의 {c['exposure']:.0%}", f"위험 단계: {c['level']}"]
+            ok = ok and c["state"] == "ok"
+        need = {"suspend": "원인을 확인한 뒤 /resume 으로 승인해야 다시 진입합니다" + ("(누적 한도는 limits.json까지 바꿔야 풀림)" if b.get("type") in self.h.safety.HARD else ""), "bankrupt": "없음. 기록은 보존되고 다시 시작하지 않습니다", "limits": "직접 바꾼 것이 아니라면 /lock 을 보내고 GitHub 비밀번호를 바꿔 주세요", "intruder": "없음. 계속되면 BotFather에서 토큰을 다시 발급하세요", "recover": "/safety 로 상태를 확인한 뒤 /resume"}
+        return "\n".join(L + [f"새 진입: {'가능' if ok else '중지'}", f"필요한 조치: {need.get(r['kind'], '없음')}"])
+
+    def a_safety(self):
+        s = self.h.safety; X = self.h._safety_export()
+        L = ["안전 상태", f"{DOT['ok' if X['state'] == 'run' and not X['broken'] else 'warn']} 전체: {X['label']}" + (f" ({X['broken']})" if X["broken"] else ""), f"안전 기록 해시: {'정상' if X['chain_ok'] else '이상'}", ""]
+        for k, c in self.h.cards.items():
+            L.append(f"{k} {c['name']}: {c['level']}, 오늘 {pc(c['day'])}, 누적 {pc(c['ret'])}, 낙폭 {c['dd']:.1%}, 연속 손실 {c['streak']}회" + (f"\n   {'; '.join(c['why'] or c['warn'])}" if c["why"] or c["warn"] else ""))
+        return "\n".join(L + ["", f"차단한 주문 {X['blocks']}건(한도 초과 {X['violations']}건), 강제청산 {X['liquidations']}회", "명령: /pause 새 진입 중지, /stop 전체 중지, /lock 잠금, /close 보유분 정리, /resume 재개"])
+
+    def a_limits(self):
+        s = self.h.safety
+        if not s.L:
+            return f"안전 한도를 읽을 수 없어 모든 새 진입을 막고 있습니다.\n{s.limits_err}"
+        L = [f"안전 한도 (버전 {s.L['version']})", "주의 단계는 진입 크기를 절반으로 줄이고, 중지 단계는 새 진입을 막습니다."]
+        for t, n in (("spot", "현물 A~F"), ("futures", "선물 G·H")):
+            x = s.L[t]; L += ["", f"[{n}] 주의 / 중지"] + [f"• {m}: {x[k][0]:.0%} / {x[k][1]:.0%}" for k, m in (("daily", "하루 손실"), ("total", "누적 손실"), ("drawdown", "고점 대비 낙폭"))] + [f"• 연속 손실: {x['streak'][0]}회 / {x['streak'][1]}회", f"• 최대 노출: 자산의 {x['exposure_max']:.0%}, 하루 진입 {x['entries_day']}회"]
+        L += [f"• 레버리지: 최대 {x['leverage_max']}배, 격리마진만", f"• 증거금: 잔고의 {x['margin_max']:.0%}까지, 자동 추가 없음", f"• 한 번의 손절 손실: 자산의 {x['risk_trade']:.1%}까지", f"• 청산가까지 최소 {x['liq_distance_min']:.0%}, {x['liq_exit']:.0%}보다 가까워지면 보호 종료", f"• 휴식: 손실 뒤 {x['cooldown_loss_h']}시간, 강제청산 뒤 {x['cooldown_liq_h']}시간"]
+        return "\n".join(L + ["", f"원금의 {s.L['bankrupt']:.0%} 이하가 되면 그 실험은 영구 종료합니다.", "한도는 GitHub의 safety/limits.json에서 소유자만 바꿀 수 있습니다."])
+
+    def _fpos(self, i):
+        return f"{i['label']} {i['lev']:g}배, {i['btc']:.4f} BTC, 진입 {i['entry']:,.1f} USDT, 평가손익 {sw(i['upl_krw'])}, 손절선 {i['stop']:,.1f}, 청산가 {i['liq']:,.1f}"
+
+    def a_exposure(self):
+        L = ["계좌별 노출", "노출은 가격이 움직일 때 영향을 받는 금액이 자산에서 차지하는 비율입니다."]
+        for k, c in self.h.cards.items():
+            L.append(f"• {k} {c['name']}: {c['exposure']:.0%} (약 {won(c['exposure'] * c['value'])})")
+        return "\n".join(L + [self._asof()])
+
+    def a_liquidation(self):
+        L = ["청산 위험", "선물 포지션이 강제청산되는 가격까지 남은 거리입니다."]
+        for k, n, e in self.h.futs:
+            i = e.info()
+            L.append(f"• {k} {n}: " + (f"{self._fpos(i['pos'])}\n   청산가까지 {i['liq_dist']:.1%}" if i["pos"] else "포지션이 없어 청산 위험이 없습니다."))
+        return "\n".join(L + ([] if self.h.futs else ["아직 시작한 선물 계좌가 없습니다."]) + ["", "가격이 급변하면 손절선이나 청산가보다 나쁜 가격에 체결되어 증거금보다 더 잃을 수 있습니다."])
+
+    def a_liquidations(self):
+        R = self.h.safety.rows("kind='liquidation'", n=10)
+        return "\n".join(["강제청산 기록"] + ([f"• {kst(r['ts'])} {r['acct']}: {r['body']['text']}\n   복기: {r['body']['review']['lesson']} 보유 {r['body']['review']['hours']}시간" for r in R] or ["지금까지 강제청산이 없습니다."]))
+
+    def a_spot(self):
+        return "\n".join(["현물 계좌"] + [f"• {k} {n}: {won(m['value'])}, 오늘 {pc(m['day_pnl'] / m['day_base'])}, 누적 {pc(m['ret'])}, 낙폭 {m['mdd']:.1%}" for k, n, e in self.h.accts for m in [summary(e.s)]] + [self._asof()])
+
+    def a_futures(self):
+        L = ["선물 계좌 (가상, 격리마진)"]
+        for k, n, e in self.h.futs:
+            m, i = summary(e.s), e.info()
+            r = e.s.q("SELECT * FROM decisions ORDER BY id DESC LIMIT 1")
+            L += ["", f"[{k} {n}] {won(m['value'])} ({usd(i['usdt'])})", f"오늘 {pc(m['day_pnl'] / m['day_base'])}, 누적 {pc(m['ret'])}, 낙폭 {m['mdd']:.1%}", f"수수료 {won(m['fees'])}, 펀딩 {sw(i['funding'])}, 강제청산 {i['liqs']}회", "포지션: " + (self._fpos(i["pos"]) if i["pos"] else "없음")] + ([f"최근 판단: {kst(r[0]['ts'])} {ACT[r[0]['action']]}"] if r else [])
+        return "\n".join(L + (["시세는 OKX 비트코인 무기한 공개 자료이며 실제 계좌는 연결하지 않았습니다."] if self.h.futs else ["아직 시작하지 않았습니다."]) + [self._asof()])
+
+    def a_survival(self):
+        L = ["계좌 생존 현황", f"자산이 원금의 {self.h.safety.L['bankrupt']:.0%} 이하가 되면 실험을 영구 종료합니다." if self.h.safety.L else ""]
+        for r in sorted(league.versus(self.h.all)["rows"], key=lambda r: r["id"]):
+            c = self.h.cards.get(r["id"], {})
+            L.append(f"• {r['id']} {r['name']}: {'파산' if c.get('state') == 'bankrupt' else '생존'} {r['survive']:.1f}일, 남은 자산 {r['value'] / C.START_KRW:.1%}" + (f", 청산 {r['liqs']}회" if r["fut"] else ""))
+        return "\n".join(L)
+
+    def versus(self, short=False):
+        T = league.versus(self.h.all)
+        if not any(r["fut"] for r in T["rows"]):
+            return ["아직 선물 계좌가 시작하지 않았습니다."]
+        L = [f"같은 구간 {kst(T['since'])}부터 {T['days']:.1f}일, 원화 기준"]
+        for r in T["rows"]:
+            L.append(f"{r['id']} {'선물' if r['fut'] else '현물'}: {pc(r['common']['ret'] if r['common'] else 0)}, 낙폭 {r['common']['mdd'] if r['common'] else 0:.1%}" + (f", 청산 {r['liqs']}회, 펀딩 {sw(r['funding'])}, USDT 기준 {pc(r['ret_usdt'] or 0)}" if r["fut"] else ""))
+        return L + ([] if short else ["", "선물 수익에는 원화를 USDT로 바꾼 비용과 환율 변화가 들어 있습니다."]) + [T["uncertain"]]
+
+    def a_versus(self):
+        return "\n".join(["현물과 선물 비교", ""] + self.versus() + [self._asof()])
+
+    def ftrade(self, k, n, e, r):
+        m = summary(e.s, r["ts"] + 1); U = 1e6; q = r["sat"] / 1e8; R = json.loads(r["reasons"])
+        L = [f"[선물 알림] 가상 {'롱' if r['dir'] > 0 else '숏'} {FK[r['kind']]}", f"계좌: {k} {n}", f"시각: {kst(r['ts'], '%Y-%m-%d %H:%M:%S')} KST", f"종목: BTC-USDT 무기한(OKX 시세), 격리 {r['lev']:g}배", f"체결가: {r['price']:,.1f} USDT, 수량 {q:.4f} BTC (약 {won(q * r['price'] * r['fx'])})"]
+        if r["kind"] == "OPEN":
+            L += [f"증거금: {usd(r['margin_u'] / U)}, 자산 대비 노출 {r['frac']:.0%}", f"보호 손절선: {r['stop']:,.1f}, 청산가: {R['liq']:,.1f} (거리 {abs(r['price'] - R['liq']) / r['price']:.0%})", f"손절 때 예상 손실: 약 {won(abs(r['price'] - r['stop']) * q * r['fx'])}. 급변하면 더 커질 수 있습니다", f"수수료: {usd(r['fee_u'] / U)}"]
+        else:
+            L += [f"순손익: {usd(r['pnl_u'] / U)} (약 {sw(r['pnl_u'] / U * r['fx'])}), 수수료와 펀딩 포함"] + (["잔고를 넘은 손실이 있었습니다. 빚으로 남기지 않고 사고 기록에 적었습니다."] if R.get("short_u") else [])
+        c = self.h.cards.get(k)
+        return "\n".join(L + ["이유: " + "; ".join(f"{x[0]}({x[2]})" for x in R["why"] if x[1]), f"총자산: {won(m['value'])}, 누적 {pc(m['ret'])}", f"새 진입: {'가능' if self.h.safety.state() == 'run' and (not c or c['state'] == 'ok') else '중지'}"])
+
     def a_ranking(self):
         T = league.table(self.h.accts)
         L = ["전략 순위 (모의매매, 잠정)", f"같은 시장 조건으로 비교한 공통 구간: {kst(T['since'])}부터 {T['days']:.1f}일", ""]
         for i, r in enumerate(T["rows"], 1):
             L.append(f"{i}. {r['id']} {r['name']} {pc(r['common']['ret'] if r['common'] else 0)} (총자산 {won(r['value'])})")
-        return "\n".join(L + ["", T["note"]])
+        return "\n".join(L + ["", T["note"]] + (["", "■ 선물 포함 순위"] + self.versus(True) if self.h.futs else []))
 
     def a_compare(self):
         L = ["모든 가상 계좌 비교"]
-        for r in sorted(league.table(self.h.accts)["rows"], key=lambda r: r["id"]):
+        for r in sorted(league.table(self.h.all)["rows"], key=lambda r: r["id"]):
             L += ["", f"[{r['id']} {r['name']}] {won(r['value'])}, {kst(r['start'])} 시작", f"오늘 {pc(r['day'])}, 주 {pc(r['week'])}, 월 {pc(r['month'])}, 누적 {pc(r['ret'])} (단순보유 {pc(r['hold_ret'])})",
                   f"완료 {r['closed']}건, 승률 {'기록 없음' if r['win_rate'] is None else format(r['win_rate'], '.0%')}, 손익비 {'계산 불가' if r['pf'] is None else r['pf']}, 낙폭 {r['mdd']:.2%}, 수수료 {won(r['fees'])}, 위험 대비 성과 {'20일 뒤부터 계산' if r['sharpe'] is None else r['sharpe']}"]
         return "\n".join(L + [self._asof()])
@@ -324,6 +452,10 @@ class Talk:
                 continue
             why = json.loads(r[0]["reasons"]); un = [x[0] for x in why if not x[1]]
             L.append(f"{k}: 오늘 거래 {len(t)}회. 최근 판단 {ACT[r[0]['action']]}" + (f" (미충족: {', '.join(un)})" if r[0]["action"] == "WAIT" and un else ""))
+        if h.futs:
+            L += ["", "■ 현물과 선물"] + self.versus(True)
+        bad = [f"{k}: {'; '.join(c['why'] or c['warn'])}" for k, c in h.cards.items() if c["why"] or c["warn"]]
+        L += ["", "■ 안전", f"상태: {STATE[h.safety.state()]}, 24시간 차단 {len(h.safety.rows('kind IN(?,?) AND ts>?', 'block', 'violation', now - 86400))}건"] + (bad or ["주의·중지 한도에 걸린 계좌가 없습니다."])
         nw = h.db.q("SELECT * FROM news WHERE ts>? ORDER BY ts DESC", now - 86400)
         near = [r for r in nw if set(r["cats"].split("|")) & {"비트코인", "ETF", "규제", "거래소 사고", "기관 수요", "금리·연준"}]
         top = (important(nw) + [r for r in near if r not in important(nw)])[:3]   # 비트코인·금리와 무관한 기사는 넣지 않는다
@@ -393,28 +525,15 @@ class Talk:
 
 
 def chart_png(eng):
-    """자산 그래프. matplotlib은 이 명령을 쓸 때만 설치한다(무료 오픈소스)."""
-    import io, os, subprocess, sys
-    try:
-        import matplotlib
-    except ImportError:
-        if os.environ.get("GITHUB_ACTIONS") != "true":
-            return None
-        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--user", "--break-system-packages", "matplotlib"], timeout=120, check=True, stdout=subprocess.DEVNULL)
-        import importlib, site
-        sys.path.append(site.getusersitepackages()); importlib.invalidate_caches()
-        import matplotlib
-    matplotlib.use("Agg")
-    import datetime as dt
-    import matplotlib.pyplot as plt
+    """자산 그래프. 외부 그림 패키지는 비밀값이 없는 별도 프로그램에서만 실행하고, 버전과 파일 해시를 고정해 설치한다(무료 오픈소스)."""
+    import os, subprocess, sys, tempfile
     q = eng.s.q("SELECT ts,value,hold FROM equity ORDER BY ts")
-    if len(q) < 2:
+    if len(q) < 2 or os.environ.get("GITHUB_ACTIONS") != "true":
         return None
-    x = [dt.datetime.fromtimestamp(r["ts"] + C.KST, dt.UTC).replace(tzinfo=None) for r in q]
-    f, a = plt.subplots(figsize=(8, 4.5), dpi=130, facecolor="#0d0f10"); a.set_facecolor("#0d0f10")
-    a.plot(x, [r["hold"] for r in q], color="#9887ef", lw=1.8, label="Buy & Hold"); a.plot(x, [r["value"] for r in q], color="#d28e05", lw=2, label="Strategy v1")
-    a.axhline(C.START_KRW, color="#777", lw=.8, ls="--"); a.tick_params(colors="#bbb"); a.grid(axis="y", color="#26292b")
-    for s in a.spines.values(): s.set_visible(False)
-    a.yaxis.set_major_formatter(lambda v, _: f"{v:,.0f}"); a.set_title("PAPER TRADING (KRW)", color="#eee", loc="left"); a.legend(frameon=False, labelcolor="#ddd")
-    f.autofmt_xdate(); b = io.BytesIO(); f.savefig(b, format="png", bbox_inches="tight"); plt.close(f)
-    return b.getvalue()
+    ops = os.path.join(C.ROOT, "ops")
+    env = {k: os.environ[k] for k in ("PATH", "LANG", "SSL_CERT_FILE") if k in os.environ}
+    with tempfile.TemporaryDirectory() as d:
+        env["HOME"] = d
+        run = lambda *a, **k: subprocess.run([sys.executable, *a], timeout=120, check=True, env=env, cwd=d, capture_output=True, **k)
+        run("-m", "pip", "install", "-q", "--target", d + "/lib", "--no-deps", "--require-hashes", "--only-binary", ":all:", "-r", os.path.join(ops, "chart-requirements.txt"))
+        return run(os.path.join(ops, "chart.py"), d + "/lib", input=json.dumps({"t": [r["ts"] for r in q], "value": [r["value"] for r in q], "hold": [r["hold"] for r in q], "start": C.START_KRW}).encode()).stdout or None

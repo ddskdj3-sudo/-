@@ -6,7 +6,8 @@ from trader.stats import summary
 from trader.store import Store
 from . import families as FM
 
-NAMES = {"A": "기존 전략", "B": "멀티 에이전트", "C": "적응형 학습", "D": "기술 지표 전용", "E": "단순 보유", "F": "고수익 도전"}
+NAMES = {"A": "기존 전략", "B": "멀티 에이전트", "C": "적응형 학습", "D": "기술 지표 전용", "E": "단순 보유", "F": "고수익 도전", "G": "격리마진 선물", "H": "멀티 에이전트 선물"}
+FUT_FILES = {"G": "g1", "H": "h1"}
 FILES = {"C": "c1", "D": "d1", "E": "e1", "F": "f1"}
 ANCHOR = 1704067200   # 2024-01-01. 적응형 계좌가 후보들을 가상으로 돌리기 시작하는 고정 시점
 
@@ -28,18 +29,14 @@ class LabEngine(Engine):
                 return "WAIT", 0.0, R + [("손실 한도", False, f"최대 낙폭 {m:.1%}가 한도 {lim:.0%}를 넘어 새 매수를 중단")]
         return a, f, R
 
-    def control(self, action, cid, ts=None):
-        if self.p["family"] != "hold":   # 비교 기준 계좌는 정지·재개의 영향을 받지 않는다
-            super().control(action, cid, ts)
 
-
-def open_all(d, client, long):
+def open_all(d, client, long, safety=None):
     out, err = {}, {}
     for k, v in FILES.items():
         try:
             with open(os.path.join(C.ROOT, "strategies", v + ".json"), encoding="utf-8") as f:
-                e = LabEngine(Store(os.path.join(d, v + ".db")), client, json.load(f))
-            e.long = long
+                e = LabEngine(Store(os.path.join(d, v + ".db")), client, json.load(f), safety=safety)
+            e.long, e.acct = long, k
             out[k] = e
         except Exception as x:
             err[k] = f"{type(x).__name__}"
@@ -70,6 +67,21 @@ def metrics(e, since=None):
                 pk = max(pk, x[1]); dd = max(dd, 1 - x[1] / pk)
             out["common"] = {"ret": a[-1][1] / a[0][1] - 1, "mdd": dd}
     return out
+
+
+def versus(accts):
+    """현물 6개와 선물 2개를 완전히 같은 시간 구간에서 비교. 선물은 원화→USDT 환전 비용과 환율 변화까지 포함한 원화 기준."""
+    T = table(accts)
+    for r in T["rows"]:
+        e = next(e for k, _, e in accts if k == r["id"])
+        r["fut"] = e.fut
+        r.update({"liqs": 0, "funding": 0.0, "survive": ((e.s.meta("finished") or e.s.one("SELECT MAX(ts) FROM equity") or r["start"]) - r["start"]) / 86400, "ret_usdt": None, "fx_ret": None})
+        if e.fut:
+            i = e.info()
+            r.update(liqs=i["liqs"], funding=i["funding"], survive=i["survive"], ret_usdt=i["usdt"] / i["usdt0"] - 1 if i["usdt"] is not None else None, fx_ret=i["fx"] / i["fx0"] - 1 if i["fx"] else None)
+    n = min((r["closed"] for r in T["rows"] if r["fut"]), default=0)
+    T["uncertain"] = f"선물 계좌의 완료 거래가 가장 적은 쪽은 {n}건입니다. 거래 30건과 90일이 쌓이기 전에는 현물과 선물 가운데 무엇이 나은지 통계로 말할 수 없습니다."
+    return T
 
 
 def table(accts):
