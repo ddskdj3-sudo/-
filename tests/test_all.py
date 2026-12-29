@@ -228,9 +228,12 @@ def test_server(tmp_path):
     m = Replay(BARS); m.extra_slip = 0.0; m.t = BARS[buy_bar() + 1][0] + 30
     e = Hub(str(tmp_path / "s.db"), m)
     threading.Thread(target=serve, args=(e, "127.0.0.1", 8799, 0.2), daemon=True).start()
-    time.sleep(1)
     u = "http://127.0.0.1:8799"
-    d = json.load(urllib.request.urlopen(u + "/data.json"))
+    for _ in range(120):      # 첫 실행이 끝날 때까지 기다린다(느린 서버 대비)
+        time.sleep(.5)
+        try: d = json.load(urllib.request.urlopen(u + "/data.json"))
+        except OSError: continue
+        if d["status"] == "running": break
     assert d["status"] == "running" and d["accounts"]["A"]["position"]
     assert "모의투자" in urllib.request.urlopen(u + "/").read().decode()
     with pytest.raises(urllib.error.HTTPError):   # 헤더 없는 외부 요청 거부
