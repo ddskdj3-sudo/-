@@ -1,22 +1,39 @@
-import urllib.request as u, time, json
-S={"fng":"https://api.alternative.me/fng/?limit=3","mempool_blocks":"https://mempool.space/api/v1/blocks","mempool_fees":"https://mempool.space/api/v1/fees/recommended","mempool_stat":"https://mempool.space/api/mempool","mempool_recent":"https://mempool.space/api/mempool/recent",
-"mempool_hash":"https://mempool.space/api/v1/mining/hashrate/1m","bci_unconf":"https://blockchain.info/unconfirmed-transactions?format=json","bci_txcount":"https://api.blockchain.info/charts/n-transactions?timespan=30days&format=json","bci_vol":"https://api.blockchain.info/charts/estimated-transaction-volume?timespan=30days&format=json",
-"cm_flow":"https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc&metrics=FlowInExNtv,FlowOutExNtv&frequency=1d&page_size=5&paging_from=end","cm_addr":"https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc&metrics=AdrActCnt,TxCnt&frequency=1d&page_size=5&paging_from=end",
-"fred_dff":"https://fred.stlouisfed.org/graph/fredgraph.csv?id=DFF&cosd=2026-10-01","fred_multi":"https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS10,DTWEXBGS,SP500,NASDAQCOM,VIXCLS&cosd=2026-11-15","fred_cpi":"https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL&cosd=2025-06-01","fred_unrate":"https://fred.stlouisfed.org/graph/fredgraph.csv?id=UNRATE&cosd=2025-06-01","fred_payems":"https://fred.stlouisfed.org/graph/fredgraph.csv?id=PAYEMS&cosd=2025-06-01",
-"fed_rss":"https://www.federalreserve.gov/feeds/press_all.xml","fed_mon":"https://www.federalreserve.gov/feeds/press_monetary.xml","fomc":"https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm","bls":"https://www.bls.gov/feed/bls_latest.rss","sec":"https://www.sec.gov/news/pressreleases.rss",
-"coindesk":"https://www.coindesk.com/arc/outboundfeeds/rss/","cointelegraph":"https://cointelegraph.com/rss","decrypt":"https://decrypt.co/feed","theblock":"https://www.theblock.co/rss.xml","bbc":"https://feeds.bbci.co.uk/news/business/rss.xml","bbc_world":"https://feeds.bbci.co.uk/news/world/rss.xml","cnbc":"https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664",
-"yna_econ":"https://www.yna.co.kr/rss/economy.xml","yna_market":"https://www.yna.co.kr/rss/market.xml","yna_intl":"https://www.yna.co.kr/rss/international.xml","blockmedia":"https://www.blockmedia.co.kr/feed","tokenpost":"https://www.tokenpost.kr/rss","hankyung":"https://www.hankyung.com/feed/finance","upbit_notice":"https://api.upbit.com/v1/ticker?markets=KRW-BTC,KRW-USDT","binance":"https://data-api.binance.vision/api/v3/ticker/price?symbol=BTCUSDT","coinbase":"https://api.exchange.coinbase.com/products/BTC-USD/ticker","ecb":"https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml","telegram":"https://api.telegram.org/"}
-o=[]
-for k,v in S.items():
+import urllib.request,json,time
+def g(n,u,d=None,k=700):
     t=time.time()
     try:
-        r=u.urlopen(u.Request(v,headers={"User-Agent":"nexus-paper-trader/2.0 (github.com/ddskdj3-sudo)"}),timeout=15); b=r.read()
-        o.append(f"### {k} {r.status} {len(b)}B {time.time()-t:.1f}s\n"+b[:900 if k in('cm_flow','cm_addr','bci_unconf','fred_multi','mempool_recent','fred_cpi','fng') else 260].decode('utf8','replace').replace('\n',' | '))
-    except Exception as e: o.append(f"### {k} FAIL {e!r}")
-    if k=="mempool_blocks":
-        try: o.append(json.dumps(json.loads(b)[0])[:2500])
-        except Exception: pass
-    if k=="fomc":
-        import re
-        x=b.decode('utf8','replace'); i=x.find('2027 FOMC'); o.append(re.sub(r'\s+',' ',re.sub('<[^>]+>',' ',x[i:i+9000]))[:1200])
-open('probe/out.txt','w').write('\n'.join(o))
+        r=urllib.request.Request(u,data=json.dumps(d).encode() if d else None,headers={'User-Agent':'paper-trader','Content-Type':'application/json'})
+        with urllib.request.urlopen(r,timeout=15) as x: b=x.read().decode(); print(f'\n### {n} {x.status} {time.time()-t:.1f}s {len(b)}B date={x.headers.get("Date")}\n{b[:k]}')
+        return b
+    except Exception as e:
+        print(f'\n### {n} 실패 {type(e).__name__} {e} {getattr(e,"read",lambda:b"")()[:200]}')
+now=int(time.time()*1000)
+O='https://www.okx.com/api/v5/'
+g('okx mark',O+'public/mark-price?instType=SWAP&instId=BTC-USDT-SWAP')
+g('okx funding',O+'public/funding-rate?instId=BTC-USDT-SWAP')
+g('okx funding hist',O+'public/funding-rate-history?instId=BTC-USDT-SWAP&limit=3')
+g('okx funding hist old',O+f'public/funding-rate-history?instId=BTC-USDT-SWAP&limit=3&after={now-200*86400000}')
+g('okx tiers',O+'public/position-tiers?instType=SWAP&tdMode=isolated&instFamily=BTC-USDT',k=900)
+g('okx book',O+'market/books?instId=BTC-USDT-SWAP&sz=5')
+g('okx mark 1m',O+'market/mark-price-candles?instId=BTC-USDT-SWAP&bar=1m&limit=3')
+g('okx mark 4H old',O+f'market/history-mark-price-candles?instId=BTC-USDT-SWAP&bar=4H&limit=3&after={now-900*86400000}')
+g('okx inst',O+'public/instruments?instType=SWAP&instId=BTC-USDT-SWAP',k=900)
+g('okx time',O+'public/time')
+K='https://futures.kraken.com/'
+g('kraken ticker',K+'derivatives/api/v3/tickers/PF_XBTUSD')
+b=g('kraken inst',K+'derivatives/api/v3/instruments',k=10)
+if b: print(json.dumps([x for x in json.loads(b)['instruments'] if x['symbol']=='PF_XBTUSD'])[:2500])
+b=g('kraken fund',K+'derivatives/api/v4/historicalfundingrates?symbol=PF_XBTUSD',k=300)
+if b: r=json.loads(b)['rates']; print(len(r),r[0],r[-1])
+g('kraken mark 1m',K+f'api/charts/v1/mark/PF_XBTUSD/1m?from={now//1000-300}')
+g('kraken mark 4h',K+'api/charts/v1/mark/PF_XBTUSD/4h?from=1672531200',k=400)
+g('kraken trade 4h',K+'api/charts/v1/trade/PF_XBTUSD/4h?from=1672531200',k=300)
+g('kraken book',K+'derivatives/api/v3/orderbook?symbol=PF_XBTUSD',k=300)
+g('kraken fee',K+'derivatives/api/v3/feeschedules',k=1500)
+g('binance f','https://fapi.binance.com/fapi/v1/premiumIndex?symbol=BTCUSDT')
+g('bybit','https://api.bybit.com/v5/market/tickers?category=linear&symbol=BTCUSDT')
+g('deribit','https://www.deribit.com/api/v2/public/ticker?instrument_name=BTC-PERPETUAL')
+g('gate','https://api.gateio.ws/api/v4/futures/usdt/contracts/BTC_USDT',k=1500)
+g('bitget','https://api.bitget.com/api/v2/mix/market/symbol-price?productType=usdt-futures&symbol=BTCUSDT')
+g('upbit usdt','https://api.upbit.com/v1/ticker?markets=KRW-USDT')
+g('upbit usdt hist','https://api.upbit.com/v1/candles/minutes/240?market=KRW-USDT&count=2&to=2024-01-10T00:00:00Z')
