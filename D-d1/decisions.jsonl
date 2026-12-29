@@ -1,0 +1,1 @@
+{"id": 1, "bar_ts": 1798516800, "ts": 1798539000.0251276, "version": "d1", "action": "WAIT", "price": 65413000.0, "reasons": "[[\"기술 점검\", false, \"5개 중 2개 충족 (4개 이상이면 매수)\"]]", "prev": "genesis", "hash": "1ae13eca28952f871741d6ac522643c09341f687fbcd0ee73623a02c3576b8e6"}

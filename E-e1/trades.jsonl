@@ -1,0 +1,1 @@
+{"id": 1, "key": "e1:1798516800:BUY", "ts": 1798539000.037065, "side": "BUY", "version": "e1", "price": 65433084.0, "ref_price": 65410000.0, "sat": 763757, "d_cent": -50000000, "fee_cent": 24988, "pnl_cent": null, "reasons": "[[\"시작 매수\", true, \"비교 기준이라 전액 매수합니다\"]]", "prev": "genesis", "hash": "38dc351b9cded1a7073b463ebb71a8a3befc808e981fda45fc7b1e85a8759030"}
