@@ -95,3 +95,23 @@ OK
 OK
 
 200
+
+### env
+Python 3.14.4
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import PIL;print('PIL',PIL.__version__)
+    ^^^^^^^^^^
+ModuleNotFoundError: No module named 'PIL'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import matplotlib;print('mpl')
+    ^^^^^^^^^^^^^^^^^
+ModuleNotFoundError: No module named 'matplotlib'
+### models
+OK
+
+200
+OK
+
+200
