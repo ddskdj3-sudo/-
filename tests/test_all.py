@@ -210,7 +210,8 @@ def test_changed_strategy_requires_new_version(tmp_path):
 
 def test_no_real_trading_code():
     src = "".join(open(os.path.join(ROOT, "trader", f), encoding="utf-8").read() for f in os.listdir(os.path.join(ROOT, "trader")) if f.endswith(".py"))
-    src += "".join(open(os.path.join(ROOT, "nexus", f), encoding="utf-8").read() for f in os.listdir(os.path.join(ROOT, "nexus")) if f.endswith(".py")).replace('h["Authorization"] = "Bearer " + os.environ["GITHUB_TOKEN"]', "")
+    src += "".join(open(os.path.join(ROOT, "nexus", f), encoding="utf-8").read() for f in os.listdir(os.path.join(ROOT, "nexus")) if f.endswith(".py"))
+    src = src.replace('h["Authorization"] = "Bearer " + os.environ["GITHUB_TOKEN"]', "").replace('"Authorization": "Bearer " + os.environ["GITHUB_TOKEN"]', "")   # GitHub 자체 토큰 두 곳만 예외
     for w in (r"v1/orders?\b", r"Authorization", r"access_key", r"secret_key", r"\bjwt\b", r"v1/withdraws", r"v1/accounts"):
         assert not re.search(w, src), w
     with pytest.raises(PermissionError):
@@ -227,13 +228,13 @@ def test_server(tmp_path):
     time.sleep(1)
     u = "http://127.0.0.1:8799"
     d = json.load(urllib.request.urlopen(u + "/data.json"))
-    assert d["status"] == "running" and d["position"]
+    assert d["status"] == "running" and d["accounts"]["A"]["position"]
     assert "모의투자" in urllib.request.urlopen(u + "/").read().decode()
     with pytest.raises(urllib.error.HTTPError):   # 헤더 없는 외부 요청 거부
         urllib.request.urlopen(urllib.request.Request(u + "/api/control", b'{"action":"stop"}'))
     r = urllib.request.Request(u + "/api/control", b'{"action":"stop"}', {"X-Paper-Trader": "1"})
     d = json.load(urllib.request.urlopen(r))
-    assert d["status"] == "stopped" and d["position"] is None
+    assert d["status"] == "stopped" and d["accounts"]["A"]["position"] is None
     with pytest.raises(SystemExit):
         serve(e, "0.0.0.0", 1)
 

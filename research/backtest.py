@@ -12,12 +12,14 @@ def load(path=DATA):
         return [(int(r["ts"]), *(float(r[k]) for k in ("open", "high", "low", "close", "volume"))) for r in csv.DictReader(f)]
 
 
-def run(F, p, a, b, fee=FEE, slip=SLIP, detail=False):
-    """[a, b) 구간. 구간 시작은 항상 현금, 마지막은 종가로 평가."""
+def run(F, p, a, b, fee=FEE, slip=SLIP, detail=False, decide=None, fill=None):
+    """[a, b) 구간. 구간 시작은 항상 현금, 마지막은 종가로 평가.
+    decide: 다른 판단 함수, fill: i봉에서의 체결 기준가 목록(실행 지연 시험용, 기본은 시가)."""
+    decide = decide or S.decide
     cash, btc, pos, order = START, 0.0, None, None
-    eq, trades, fees, bars_in = [], [], 0.0, 0
+    eq, trades, fees, bars_in, want = [], [], 0.0, 0, []
     for i in range(a, b):
-        o = F.o[i]
+        o = fill[i] if fill else F.o[i]
         def sell(px, why):
             nonlocal cash, btc, pos, fees
             g = btc * px * (1 - slip); fe = g * fee
@@ -41,13 +43,14 @@ def run(F, p, a, b, fee=FEE, slip=SLIP, detail=False):
             else:
                 pos["peak"] = max(pos["peak"], F.c[i])
         eq.append(cash + btc * F.c[i])
-        act, frac, _ = S.decide(F, i, pos, p)
+        act, frac, _ = decide(F, i, pos, p)
         if act in ("BUY", "SELL"):
             order = (act, frac)
+        want.append(act in ("BUY", "HOLD"))   # 이 봉이 끝난 뒤 보유하려는 상태
     m = metrics(eq); m.update(trades=len(trades), fees=fees, exposure=bars_in / (b - a),
         win=sum(t[2] > 0 for t in trades) / len(trades) if trades else 0.0)
     if detail:
-        m.update(eq=eq, list=trades)
+        m.update(eq=eq, list=trades, want=want)
     return m
 
 

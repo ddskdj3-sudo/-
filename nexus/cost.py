@@ -42,7 +42,7 @@ def build(db, now, tg_on):
     if not gh:
         add("서버(이 컴퓨터)", "gray", None, "해당 없음", "전기 요금은 측정할 수 없습니다.")
     elif v == "public":
-        add("GitHub Actions 서버", "green", 0, f"오늘 {t_used}분, 이번 달 {m_used}분, 30일 예상 약 {est:,.0f}분", "공개 저장소의 표준 실행기는 무료이며 분 한도가 없습니다. 이 프로그램 실행분만 추정한 값입니다.")
+        add("GitHub Actions 서버", "green", 0, f"오늘 {t_used}분, 이번 달 {m_used}분, 30일 예상 약 {est:,.0f}분", "공개 저장소의 표준 실행기는 무료이며 분 한도가 없습니다. 매매 엔진 실행분만 추정한 값이며, 전략 연구 작업이 하루 한 번 몇 분 더 실행됩니다.")
     elif v == "private":
         p = m_used / 2000; eco = p >= .8 or est > 2000
         add("GitHub Actions 서버", "red" if p >= .95 else "yellow" if eco else "green", 0 if p < 1 else None, f"이번 달 {m_used}/2,000분, 30일 예상 약 {est:,.0f}분", "비공개 저장소는 월 2,000분까지 무료입니다. 한도의 95%에서 분석 기능을 멈춥니다.", p)

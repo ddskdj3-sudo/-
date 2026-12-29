@@ -254,9 +254,9 @@ def test_trade_notification_once_with_required_fields(tmp_path, monkeypatch):
     k = next(i for i in range(len(BARS) - 700, len(BARS)) if S.decide(F, i, None, P)[0] == "BUY")
     h, m = tghub(tmp_path, monkeypatch, k); s = tg(h, []); h.run()
     m.t = BARS[k + 1][0] + 30; h.run(); m.t += 60; h.run()
-    t = [x for _, x in s if "체결\n계좌: 기존 전략" in x]
+    t = [x for _, x in s if "체결\n계좌: A 기존 전략" in x]
     assert len(t) == 1
-    for w in ("모의매매", "KST", "KRW-BTC", "체결가", "금액", "수수료", "손익", "총자산", "누적 수익률", "이유"):
+    for w in ("모의매매", "KST", "KRW-BTC", "체결가", "매수 금액", "투입 비중", "남은 현금", "수수료", "이유", "에이전트 의견", "위험", "알림번호"):
         assert w in t[0]
 
 

@@ -5,13 +5,18 @@ API = "https://api.telegram.org/bot"
 COMMANDS = [("start", "시작"), ("status", "전체 시스템 상태"), ("balance", "현재 가상 자산"), ("profit", "누적 수익률"), ("today", "오늘 수익"), ("weekly", "주간 수익"),
             ("monthly", "월간 수익"), ("chart", "자산 변화 그래프"), ("price", "현재 비트코인 가격"), ("agents", "에이전트별 분석 상태"), ("meeting", "최근 AI 회의 결과"),
             ("news", "주요 글로벌 뉴스"), ("positions", "현재 보유 자산"), ("history", "최근 거래 기록"), ("risk", "위험도 분석"), ("strategy", "현재 매매 전략"), ("why", "최근 판단 이유"),
-            ("report", "종합 보고서"), ("cost", "운영 비용 및 무료 한도"), ("pause", "모의매매 일시 중지"), ("resume", "모의매매 재개"), ("stop", "긴급 정지")]
+            ("report", "종합 보고서"), ("cost", "운영 비용 및 무료 한도"), ("ranking", "전략별 수익률 순위"), ("compare", "모든 가상 계좌 비교"), ("lasttrade", "마지막 매매 상세 분석"), ("learning", "현재 학습 현황"), ("research", "진행 중인 전략 연구"), ("memory", "누적 매매 경험"),
+            ("backtest", "백테스트 결과"), ("mistakes", "최근 실패 원인"), ("lessons", "검증된 학습 결과"), ("improvement", "실제 성능 개선 내역"), ("agentscore", "에이전트별 성과"), ("drawdown", "최대 낙폭"),
+            ("benchmark", "비트코인 단순 보유 비교"), ("health", "전체 시스템 상태"), ("audit", "실제 AI 사용 여부 및 데이터 출처"), ("pause", "모의매매 일시 중지"), ("resume", "모의매매 재개"), ("stop", "긴급 정지")]
 
 # 위에서부터 검사한다. 중지·재개는 질문으로 오해하지 않도록 명령형 문장만 인정한다.
 INTENTS = [
     ("stop", r"긴급 ?정지(해|시켜|하자|$)|(매매|거래|전부|다|당장) ?(멈춰|중단해|정지해)|다 팔아"), ("pause", r"일시 ?(중지|정지)(해|시켜|하자|$)|잠깐 ?(멈춰|쉬어)"),
     ("resume", r"(재개|다시 ?시작)(해|시켜|하자|$)"),
     ("loss", r"(손실|손해|마이너스|잃).*(원인|이유|왜|뭐)|왜.*(손실|손해|마이너스|잃|떨어졌)"), ("why", r"왜|이유|근거"),
+    ("audit", r"(진짜|실제).*(ai|인공지능)|언어 ?모델|자료 ?출처|데이터 ?출처"), ("lasttrade", r"마지막.*(매매|거래)|방금.*(매매|거래)|복기"), ("ranking", r"순위|랭킹|(제일|가장).*(잘|좋은|수익)|1등"),
+    ("agentscore", r"에이전트.*(성적|성과|점수|맞)|누가.*맞"), ("mistakes", r"실수|실패"), ("lessons", r"배운|교훈"), ("improvement", r"개선"), ("backtest", r"백테스트|과거 ?성적"), ("research", r"연구|가설|실험 ?중"), ("learning", r"학습"), ("memory", r"기억|경험"),
+    ("compare", r"계좌.*비교|모든 ?계좌|전체 ?계좌"), ("benchmark", r"단순 ?보유|존버"),
     ("cost", r"운영 ?비|비용|요금|한도|돈 ?나가"), ("status", r"서버|시스템|정상|돌아가|작동|살아"), ("agents", r"에이전트|분석가들|무슨 생각|의견"),
     ("meeting", r"회의"), ("news", r"뉴스|소식|기사"), ("chart", r"그래프|차트"), ("history", r"(매매|거래) ?(기록|내역)|최근 ?(매매|거래)|뭐 ?샀|팔았"),
     ("risk", r"위험|리스크|낙폭"), ("strategy", r"전략"), ("market", r"시장 ?상황|시황|장 ?어때|분위기"),
@@ -62,11 +67,14 @@ class Bot:
         return ok
 
     def once(self, key, text):
-        """같은 알림은 한 번만. 전송에 실패하면 다음 실행에서 다시 시도."""
+        """같은 알림번호는 한 번만 보낸다. 실패하면 보낼 때까지 실행마다 다시 시도하고 횟수를 남긴다."""
         if not self.on or self.db.one("SELECT 1 FROM sent WHERE k=?", key):
             return False
-        if self.send(text):
+        n = self.now()
+        self.db.db.execute("INSERT INTO outbox VALUES(?,?,1,?,NULL) ON CONFLICT(k) DO UPDATE SET tries=tries+1,last_ts=excluded.last_ts", (key, n, n))
+        if self.send((text() if callable(text) else text) + f"\n\n알림번호 {key}"):
             self.db.db.execute("INSERT OR IGNORE INTO sent VALUES(?,?)", (key, self.now()))
+            self.db.db.execute("UPDATE outbox SET sent_ts=? WHERE k=?", (self.now(), key))
             return True
         return False
 
@@ -91,7 +99,7 @@ class Bot:
                 out.append((u["update_id"], m.get("date", 0), m["text"][:500]))
         if ups:
             self.db.set("tg_offset", off)
-        if self.on and not self.db.get("tg_menu"):
+        if self.on and not self.db.get("tg_menu2"):
             if self.call("setMyCommands", {"commands": [{"command": c, "description": d} for c, d in COMMANDS], "scope": {"type": "all_private_chats"}}):
-                self.db.set("tg_menu", 1)
+                self.db.set("tg_menu2", 1)
         return out[-15:]

@@ -8,6 +8,7 @@ tree() { export GIT_INDEX_FILE; GIT_INDEX_FILE=$(mktemp -u); (cd "$1"; find . -t
   git update-index --add --cacheinfo "100644,$(git hash-object -w "$1/$f"),${f#./}"; done; git write-tree; unset GIT_INDEX_FILE; }
 export GIT_AUTHOR_NAME=paper-trader GIT_AUTHOR_EMAIL=paper-trader@users.noreply.github.com GIT_COMMITTER_NAME=paper-trader GIT_COMMITTER_EMAIL=paper-trader@users.noreply.github.com
 D=$(tip data); R=$(tip research); restore "$D" rs/data; restore "$R" rs/out
+if ! python3 -m lab.cycle --due rs/out; then echo "최근 12시간 안에 연구를 마쳐 건너뜁니다"; exit 0; fi
 if [ "${SKIP_COLLECT:-}" != 1 ]; then python3 -m lab.collect rs/data
   C=$(git commit-tree "$(tree rs/data)" -m "자료 $(date -u +%F)"); git push -q --force-with-lease="refs/heads/data:$D" origin "$C:refs/heads/data"; fi
 if [ -f lab/cycle.py ]; then code=0; python3 -m lab.cycle rs/data rs/out || code=$?

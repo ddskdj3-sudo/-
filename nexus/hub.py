@@ -7,7 +7,7 @@ from trader.export import snapshot
 from trader.market import DataError
 from trader.stats import summary
 from trader.store import Store
-from . import agents as A, cost, multi
+from . import agents as A, cost, families as FM, league, memory as MEM, multi
 from .bot import Bot, intent
 from .db import NexusDB
 from .sources import Web
@@ -24,6 +24,19 @@ class Shared:
 
     def __getattr__(self, k):
         return getattr(self._c, k)
+
+    def _quote(self, k):
+        """20초 안에는 같은 호가를 돌려줘 모든 계좌가 같은 조건으로 체결되게 한다."""
+        t, x = self._m.get(k, (None, None))
+        if t is None or not 0 <= self._c.now() - t < 20:
+            x = getattr(self._c, k)(); self._m[k] = (self._c.now(), x)
+        return x
+
+    def ticker(self):
+        return self._quote("ticker")
+
+    def orderbook(self):
+        return self._quote("orderbook")
 
     def candles(self, *a, **k):
         key = (a, tuple(sorted(k.items())))
@@ -48,6 +61,39 @@ class Hub:
             self.multi_err = repr(e)[:200]
         self.web, self.bot, self.talk = Web(self.db, self.now), Bot(self.db, self.now), Talk(self)
         self._cost = None
+        MEM.setup(self.db)
+        self.lab, self.lab_err = league.open_all(d, self.client, self._long)
+        self.research = self._load_research(os.path.join(d, "research.json"))
+        self._lg = None
+
+    @staticmethod
+    def _load_research(p):
+        try:
+            with open(p, encoding="utf-8") as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            return None
+
+    @property
+    def accts(self):
+        """시작한 계좌만 [(기호, 이름, 엔진)]"""
+        E = {"A": self.bench, "B": self.multi, **self.lab}
+        return [(k, league.NAMES[k], E[k]) for k in league.NAMES if E.get(k) and E[k].s.meta("start")]
+
+    def _bars(self):
+        import csv
+        with open(os.path.join(C.ROOT, "data", "upbit_krw_btc_4h.csv")) as f:
+            b = {int(r["ts"]): (int(r["ts"]), *(float(r[k]) for k in ("open", "high", "low", "close", "volume"))) for r in csv.DictReader(f)}
+        b.update({r["ts"]: tuple(r) for r in self.bench.s.q("SELECT ts,o,h,l,c,v FROM candles")})
+        last = self.bench.s.one("SELECT MAX(ts) FROM candles") or 0
+        return [b[k] for k in sorted(b) if k <= last]    # 지금 시점 이후의 봉은 절대 쓰지 않는다
+
+    def _long(self):
+        """적응형 계좌용 긴 자료. 봉이 바뀔 때만 다시 만든다."""
+        last = self.bench.s.one("SELECT MAX(ts) FROM candles")
+        if not self._lg or self._lg.t[-1] != last:
+            self._lg = S.Features([b for b in self._bars() if b[0] >= league.ANCHOR])
+        return self._lg
 
     def now(self):
         return self.raw.now()
@@ -56,10 +102,22 @@ class Hub:
         return self.db.get("reports", {})
 
     def _save(self, r):
+        if r["id"] in MEM.VOTERS and r["status"] != "error":
+            self._safe("기억 참조", self._recall, r)
         d = self.reports(); d[r["id"]] = r; self.db.set("reports", d)
 
+    def _recall(self, r):
+        """이 에이전트가 과거에 같은 의견을 냈을 때의 결과를 근거에 함께 보여준다(투표 점수는 바꾸지 않음)."""
+        F = self._features()
+        g = FM.regime(F, len(F) - 1) if F else None
+        n, m = MEM.recall(self.db, r["id"], r["view"], g[0] if g else None)
+        r["evidence"].append(["실시간 기억", f"같은 의견·국면 {n}건" if n else "비교할 기록 없음", f"3일 뒤 평균 {m:+.2%}. 표본이 적으면 의미가 없습니다" if n else "3일이 지난 관측부터 채점합니다"])
+        h = ((self.research or {}).get("agents", {}).get(r["id"], {}).get("horizons") or {}).get("3일")
+        if h:
+            r["evidence"].append(["과거 자료 성적", h["verdict"], f"의견 전환 {h['episodes']}회, 긍정 뒤 3일 {h['up_ret'] or 0:+.2%}" + (f", 부정 뒤 {h['dn_ret']:+.2%}" if h["dn_ret"] is not None else "")])
+
     def control(self, act, cid):
-        for e in (self.bench, self.multi):
+        for e in (self.bench, self.multi, *self.lab.values()):
             if e:
                 e.control(act, cid)
 
@@ -74,6 +132,15 @@ class Hub:
             if it in ("stop", "pause", "resume"):
                 self.control(it, f"tg{uid}")
         res = self._tick(self.bench, codes)
+        end = self.bench.s.meta("end")
+        for e in self.lab.values() if res in ("ok", "finished") and end else ():
+            if e.s.meta("start") is None:
+                if res == "finished":
+                    continue
+                e.duration = end - self.now()    # 기존 실험과 같은 날 종료
+            self._tick(e, codes)
+        self._safe("거래 복기", self._review)
+        self._safe("매매 알림", self._notify_trades)     # 외부 자료를 받기 전에 먼저 보낸다
         self._safe("텔레그램 답장", self._reply, msgs)
         c = self.cost()
         if res in ("ok", "paused") and not c["halt"]:
@@ -84,12 +151,16 @@ class Hub:
             self.multi.reports = self.reports()
             self._tick(self.multi, codes)
             self._safe("성과 분석", self._perf)
+            self._safe("거래 복기", self._review)
+            self._safe("매매 알림", self._notify_trades)
             self._safe("회의", self._meeting)
+            self._safe("기억", self._remember)
         elif self.multi and res == "finished":
             self._tick(self.multi, codes)
         self._safe("성과 분석", self._perf)
         self.db.db.execute("INSERT INTO runs(ts,trigger,sec,result) VALUES(?,?,?,?)", (now, trigger, time.time() - t0, "error" if codes else res))
         self._cost = None
+        self._safe("연구 예약", self._ask_research, now)
         self._safe("정기 보고", self._periodic)
         self._safe("알림", self._notify, prev, now)
         self.db.prune(now)
@@ -109,6 +180,47 @@ class Hub:
             tb = traceback.extract_tb(x.__traceback__)[-1]
             self.db.set("last_error", {"ts": self.now(), "where": name, "err": f"{type(x).__name__} ({os.path.basename(tb.filename)}:{tb.lineno})"})
             print(f"{name} 오류:", type(x).__name__, f"{os.path.basename(tb.filename)}:{tb.lineno}", flush=True)
+
+    # ── 학습 ─────────────────────────────────────────
+    def expect(self):
+        """복기에서 비교할 '과거 백테스트의 평균 손익'"""
+        P = (self.research or {}).get("portfolios", {})
+        return {k: {"avg_win": v["avg_win"], "avg_loss": v["avg_loss"]} for k, v in P.items()}
+
+    def _review(self):
+        if any(e.s.one("SELECT 1 FROM trades WHERE side='SELL' LIMIT 1") for _, _, e in self.accts):
+            F = self._features()
+            if F:
+                MEM.run_reviews(self.db, self.accts, F, self.now(), self.expect())
+
+    def _remember(self):
+        F = self._features()
+        if F:
+            MEM.remember(self.db, F)
+            MEM.settle(self.db, list(zip(F.t, F.c)), self.now())
+        for e in (self.research or {}).get("experiments", []):
+            MEM.lesson(self.db, e["ts"], "lab", "연구", f"{e['hyp']} {e['title']}: {e['verdict']}" + (f" ({'; '.join(e['reasons'])})" if e["reasons"] else ""), "exp:" + e["hyp"])
+
+    def _ask_research(self, now):
+        """연구 작업이 하루 넘게 돌지 않았으면 깨운다. 비용이 확실히 무료일 때만."""
+        if os.environ.get("GITHUB_ACTIONS") != "true" or not os.environ.get("GITHUB_TOKEN") or self.cost()["eco"] or self.db.get("visibility", {}).get("v") != "public":
+            return
+        last, tried = (self.research or {}).get("ts", 0), self.db.get("research_asked", 0)
+        hour = (now + C.KST) % 86400 / 3600
+        if now - tried < 6 * 3600 or not (now - last > 30 * 3600 or now - last > 18 * 3600 and 2 <= hour < 7):
+            return
+        import urllib.request
+        self.db.set("research_asked", now)
+        urllib.request.urlopen(urllib.request.Request(f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/actions/workflows/research.yml/dispatches", b'{"ref":"main"}',
+                               {"Authorization": "Bearer " + os.environ["GITHUB_TOKEN"], "Accept": "application/vnd.github+json", "User-Agent": "nexus", "Content-Type": "application/json"}), timeout=15).close()
+
+    def learn(self):
+        """학습 센터용 자료. 모두 저장된 기록에서 꺼낸다."""
+        q = self.db.q
+        return {"research": self.research, "memory": {k: MEM.live_score(self.db, k) for k in A.ORDER}, "memory_rows": self.db.one("SELECT COUNT(*) FROM memory"), "outcome_rows": self.db.one("SELECT COUNT(*) FROM outcomes"),
+                "recent": [{"agent": r["agent"], "ts": r["ts"], "view": r["view"], "regime": r["regime"], "price": r["price"], "summary": json.loads(r["body"])["summary"], "out": {str(o["hours"]): [o["ret"], o["hit"]] for o in q("SELECT * FROM outcomes WHERE mem_id=?", r["id"])}} for r in q("SELECT * FROM memory WHERE agent IN ('tech','macro','news','whale','senti') ORDER BY bar_ts DESC, id LIMIT 150")],
+                "lessons": [dict(r) for r in q("SELECT ts,agent,kind,text FROM lessons ORDER BY ts DESC LIMIT 80")],
+                "reviews": [{**json.loads(r["body"]), "follow": (json.loads(r["f"])["text"] if r["f"] else None)} for r in q("SELECT r.body,f.body f FROM reviews r LEFT JOIN followups f ON f.key=r.key ORDER BY r.ts DESC LIMIT 40")]}
 
     def _reply(self, msgs):
         for _, date, text in msgs:
@@ -170,20 +282,19 @@ class Hub:
                 self._save(r)
 
     def _lab(self, now):
-        import csv
-        with open(os.path.join(C.ROOT, "data", "upbit_krw_btc_4h.csv")) as f:
-            old = {int(r["ts"]): (int(r["ts"]), *(float(r[k]) for k in ("open", "high", "low", "close", "volume"))) for r in csv.DictReader(f)}
-        old.update({r["ts"]: tuple(r) for r in self.bench.s.q("SELECT ts,o,h,l,c,v FROM candles")})
-        b = [old[k] for k in sorted(old)]
-        gaps = [y[0] - x[0] for x, y in zip(b[-2200:], b[-2199:]) if y[0] - x[0] != C.BAR]
-        r = A.lab(now, S.Features(b))
-        if gaps:
-            r["limits"].append(f"최근 1년 자료에 빈 구간 {len(gaps)}곳이 있습니다.")
+        X = self.research
+        if X and now - X["ts"] < 3 * 86400:
+            P, E = X["portfolios"], X["experiments"]
+            ok = sum(e["verdict"] == "통과" for e in E)
+            ev = [[f"{k} {league.NAMES[k]}", f"180일 {v['windows']['180일']['ret']:+.1%}", f"최대 낙폭 {v['windows']['180일']['mdd']:.1%}, 거래 {v['windows']['180일']['trades']}회"] for k, v in P.items()]
+            return A.rep("lab", now, f"가설 {len(E)}개를 시험해 {ok}개가 통과했고 {len(E) - ok}개는 기각했습니다. 자동으로 적용한 변경은 없습니다.", None, ev + [["현재 시장 국면", X["regime"][0], X["regime"][1]]], ["업비트 과거 시세", "Coin Metrics", "FRED", "Alternative.me"], ["과거 성적이 미래에도 이어진다는 보장은 없습니다."])
+        b = self._bars()
+        r = A.lab(now, S.Features(b)); r.pop("table", None)
         return r
 
     def _perf(self):
         now, R = self.now(), self.reports().get("perf")
-        E = self.talk.accts
+        E = [(n, e) for _, n, e in self.accts]
         if self.bench.s.meta("start") is None:
             return
         n = sum(e.s.one("SELECT COUNT(*) FROM trades") for _, e in E)
@@ -251,11 +362,15 @@ class Hub:
         old = [R[k]["name"] for k in R if k in ("macro", "news", "whale", "senti") and now - R[k]["ts"] > 2.5 * A.INFO[k][5] + 3600]
         add("agents", "AI 에이전트", "off" if not R else "warn" if bad or old or len(R) < 9 else "ok", max((r["ts"] for r in R.values()), default=None),
             f"9개 중 {len(R) - len(set(bad + old))}개 정상" + (f", 확인 필요: {', '.join(sorted(set(bad + old)))}" if bad or old else ""))
-        ok = s.verify() and s.one("PRAGMA quick_check") == "ok" and (not self.multi or self.multi.s.verify())
-        add("db", "데이터베이스", "ok" if ok and not self.multi_err else "bad", lastrun, "무결성 검사 통과" if ok and not self.multi_err else self.multi_err or "무결성 검사 실패")
+        bad = [k for k, _, e in self.accts if not e.s.verify()] + ([] if s.one("PRAGMA quick_check") == "ok" else ["A"])
+        err = (["B"] if self.multi_err else []) + list(self.lab_err)
+        add("db", "데이터베이스", "bad" if bad or err else "ok", lastrun, f"무결성 검사 실패: 계좌 {', '.join(sorted(set(bad + err)))}" if bad or err else f"계좌 {len(self.accts)}개 무결성 검사 통과")
         h = db.get("tg_health")
-        add("telegram", "텔레그램 봇", "off" if not self.bot.on else "ok" if h and h["ok"] else "bad", h["ts"] if h and self.bot.on else None,
-            "연결 정보를 등록해야 합니다" if not self.bot.tok else "사용자 ID를 등록해야 합니다" if not self.bot.uid else "정상 연결" if h and h["ok"] else f"연결 실패 {h['err'] if h else ''}")
+        wait = db.one("SELECT COUNT(*) FROM outbox WHERE sent_ts IS NULL")
+        add("telegram", "텔레그램 봇", "off" if not self.bot.on else "bad" if not h or not h["ok"] else "warn" if wait else "ok", h["ts"] if h and self.bot.on else None,
+            "연결 정보를 등록해야 합니다" if not self.bot.tok else "사용자 ID를 등록해야 합니다" if not self.bot.uid else ("정상 연결" + (f", 보내지 못해 다시 시도 중인 알림 {wait}건" if wait else "")) if h and h["ok"] else f"연결 실패 {h['err'] if h else ''}")
+        X = self.research
+        add("research", "전략 연구", "off" if not X else "warn" if now - X["ts"] > 48 * 3600 else "ok", X and X["ts"], "첫 연구 결과를 기다리고 있습니다" if not X else f"가설 {len(X['experiments'])}개 시험 완료, 남은 가설 {len(X['queue'])}개")
         rel = self.reliability()
         add("cloud", "자동 실행", "bad" if not rel["auto"] else "warn" if now - rel["last_auto"] > 3600 or rel["gap"] > 5400 or rel["auto"] < 4 and self.db.one("SELECT COUNT(*) FROM runs WHERE trigger IN('schedule','cloudflare','server')") < 4 else "ok", rel["last_auto"],
             "24시간 동안 자동 실행 기록이 없습니다" if not rel["auto"] else f"24시간 자동 실행 {rel['auto']}회, 최대 공백 {rel['gap'] / 60:.0f}분" + (", 안정성 관찰 중" if rel["auto"] < 4 else ""))
@@ -280,6 +395,14 @@ class Hub:
                 body = self.talk.daily(day, k) + (f"\n\n예정보다 {late / 60:.0f}분 늦은 {kst(now)}에 작성했습니다." if late > 1200 else "")
                 self.db.db.execute("INSERT INTO reports VALUES(?,?,?,?)", (k, day, now, body))
 
+    def _notify_trades(self):
+        since = self.db.get("tg_since")
+        if not self.bot.on or since is None:
+            return
+        for k, n, e in self.accts:
+            for r in e.s.q("SELECT * FROM trades WHERE ts>=? ORDER BY id", since):
+                self.bot.once(f"trade:{e.st['version'][0]}:{r['id']}", lambda: self.talk.trade(k, n, e, r))
+
     def _notify(self, prev, now):
         b, db = self.bot, self.db
         if not b.on:
@@ -289,12 +412,11 @@ class Hub:
             if not b.send("NEXUS AI 모의매매 비서가 연결됐습니다. 이 대화는 등록된 사용자만 사용할 수 있습니다.\n\n" + self.talk.a_start()):
                 return
             db.set("tg_since", now); since = now
-        for n, e in self.talk.accts:
-            for r in e.s.q("SELECT * FROM trades WHERE ts>=? ORDER BY id", since):
-                b.once(f"trade:{e.st['version'][0]}:{r['id']}", self.talk.trade(n, e, r))
+        self._notify_trades()
+        for k, n, e in self.accts:
             m = summary(e.s); x = m["day_pnl"] / m["day_base"]
             if abs(x) >= .03:
-                b.once(f"move:{n}:{kst(now, '%Y%m%d')}:{x > 0}", f"[매매 알림] 모의매매 자산 변동\n{n} 오늘 {x:+.2%}, 총자산 {m['value']:,.0f}원")
+                b.once(f"move:{n}:{kst(now, '%Y%m%d')}:{x > 0}", f"[매매 알림] 모의매매 자산 변동\n{k} {n} 오늘 {x:+.2%}, 총자산 {m['value']:,.0f}원")
         if prev and now - prev > 3600 and prev >= since:
             b.once(f"gap:{int(now)}", f"[시스템] 복구 알림\n{kst(prev)}부터 {(now - prev) / 60:.0f}분 동안 실행되지 않다가 다시 작동했습니다. 놓친 판단은 소급하지 않습니다.")
         six = int(now // 21600)
@@ -320,35 +442,27 @@ class Hub:
     # ── 대시보드 ─────────────────────────────────────
     def export(self, mode="live"):
         d = snapshot(self.bench, mode)
-        if self.multi and self.multi.s.meta("start"):
-            m = snapshot(self.multi, mode)
-            d["multi"] = {k: m[k] for k in ("status", "start", "summary", "position", "strategy", "equity", "trades", "chain_ok", "events")}
-            d["multi"]["decisions"] = m["decisions"][:60]
+        d["accounts"] = {}
+        for k, n, e in self.accts:
+            m = d if k == "A" else snapshot(e, mode)
+            q = m["equity"]; st = max(1, len(q) // 600)
+            d["accounts"][k] = {**{x: m[x] for x in ("status", "start", "summary", "position", "strategy", "trades", "chain_ok")}, "id": k, "name": n, "equity": q[::st] + ([q[-1]] if q and (len(q) - 1) % st else []), "decisions": m["decisions"][:60 if k in "AB" else 24]}
+        for x in ("equity", "trades", "decisions", "position", "strategy"):
+            d.pop(x)
+        d["league"] = league.table(self.accts)
         nx = self.db
         R = self.reports()
         d["nexus"] = {"agents": [R.get(k) or self._empty(k) for k in A.ORDER], "health": self.health(), "cost": self.cost(), "reliability": self.reliability(),
                       "news": [{**{k: r[k] for k in ("ts", "source", "title", "link", "tone", "official")}, "cats": r["cats"].split("|"), "also": [x for x in r["also"].split("|") if x]} for r in nx.q("SELECT * FROM news ORDER BY ts DESC LIMIT 120")],
                       "reports": [dict(r) for r in nx.q("SELECT kind,day,ts,body FROM reports ORDER BY ts DESC LIMIT 60")], "sources": [dict(r) for r in nx.q("SELECT name,ok_ts,err_ts,err,ms,today,fails FROM sources ORDER BY name")],
                       "runs": [{**dict(r), "trigger": TRIG.get(r["trigger"], r["trigger"])} for r in nx.q("SELECT ts,trigger,sec,result FROM runs ORDER BY id DESC LIMIT 40")], "last_error": nx.get("last_error"), "last_run": nx.one("SELECT MAX(ts) FROM runs"),
-                      "next_eval": (int(self.now() // C.BAR) + 1) * C.BAR, "research": self._research()}
+                      "next_eval": (int(self.now() // C.BAR) + 1) * C.BAR, "notices": [dict(r) for r in nx.q("SELECT * FROM outbox ORDER BY first_ts DESC LIMIT 15")]}
         return d
 
     @staticmethod
     def _empty(k):
         n = A.INFO[k]
         return {"id": k, "no": n[0], "name": n[1], "role": n[2], "kind": n[3], "method": n[4], "every": n[6], "status": "wait", "ts": None, "next": None, "view": None, "view_label": "판단 불가", "summary": "첫 분석을 기다리고 있습니다.", "evidence": [], "sources": [], "limits": []}
-
-    @staticmethod
-    def _research():
-        p = os.path.join(C.ROOT, "research", "results")
-        try:
-            with open(os.path.join(p, "run_001.json"), encoding="utf-8") as f:
-                a = json.load(f)
-            with open(os.path.join(p, "multi_tech_only.json"), encoding="utf-8") as f:
-                m = json.load(f)
-            return {"v1": a["result"], "hold": a["hold"], "m1": m, "trials": a["trials"], "roll30": a["roll30"], "cost_x": a["cost_x"]}
-        except (OSError, KeyError, ValueError):
-            return None
 
     def meetings(self):
         return [json.loads(r["body"]) for r in self.db.q("SELECT body FROM meetings ORDER BY bar_ts DESC LIMIT 90")]

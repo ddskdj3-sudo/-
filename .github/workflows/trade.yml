@@ -11,6 +11,7 @@ on:
         default: manual
 permissions:
   contents: write
+  actions: write   # 연구 작업을 깨우는 데만 사용
 concurrency:
   group: paper-trader
   cancel-in-progress: false

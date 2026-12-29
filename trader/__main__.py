@@ -29,7 +29,9 @@ def records(hub, d):
     for r in hub.db.q("SELECT kind,day,body FROM reports"):
         with open(os.path.join(d, "reports", f"NEXUS-{r['kind']}-{r['day']}.txt"), "w", encoding="utf-8") as f:
             f.write(r["body"])
-    for sub, e in (("", hub.bench), ("multi", hub.multi)):
+    for t in ("memory", "outcomes", "lessons", "reviews", "followups"):
+        lines(os.path.join(d, "memory", t + ".jsonl"), hub.db.q(f"SELECT * FROM {t} ORDER BY 1,2"))
+    for sub, e in (("", hub.bench), ("multi", hub.multi), *((f"{k}-{e.st['version']}", e) for k, e in hub.lab.items())):
         for t in ("trades", "decisions", "strategy_versions") if e else ():
             lines(os.path.join(d, sub, t + ".jsonl"), e.s.q(f"SELECT * FROM {t} ORDER BY ts"))
     lines(os.path.join(d, "meetings.jsonl"), hub.db.q("SELECT * FROM meetings ORDER BY bar_ts"))
@@ -61,6 +63,7 @@ def main():
         if a.out:
             write(a.out, hub.export())
             write(os.path.join(os.path.dirname(a.out), "meetings.json"), hub.meetings())
+            write(os.path.join(os.path.dirname(a.out), "learn.json"), hub.learn())
             write(os.path.join(os.path.dirname(a.out), "heartbeat.json"), {"last_run": hub.db.one("SELECT MAX(ts) FROM runs"), "result": r})
         if a.records:
             records(hub, a.records)

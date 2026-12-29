@@ -22,7 +22,7 @@ def snapshot(eng, mode="live"):
         bars = [tuple(r) for r in s.q("SELECT * FROM (SELECT ts,o,h,l,c,v FROM candles ORDER BY ts DESC LIMIT 1000) ORDER BY ts")]
         F = S.Features(bars)
         a = F.get("atr", 14)[-1]
-        pos = {"price": pos["price"], "ts": pos["ts"], "hard": S.hard_stop(pos, eng.p), "trail": pos["peak"] - eng.p["atr_k"] * a}
+        pos = {"price": pos["price"], "ts": pos["ts"], "hard": S.hard_stop(pos, eng.p) if eng.p["hard_stop"] < 1 else None, "trail": pos["peak"] - eng.p["atr_k"] * a if 0 < eng.p.get("atr_k", 0) < 50 else None}
     return {
         "mode": mode, "generated": now, "status": status, "start": start, "end": end, "last_tick": last, "initial": C.START_KRW, "fee_rate": C.FEE,
         "summary": summary(s), "position": pos, "strategy": eng.st,

@@ -1,0 +1,13 @@
+{
+  "version": "e1",
+  "created": "2026-12-29",
+  "name": "비트코인 단순 보유",
+  "summary": "시작할 때 전액 매수하고 끝까지 팔지 않습니다. 다른 전략을 평가하는 기준입니다.",
+  "params": {
+    "family": "hold",
+    "atr_k": 0,
+    "target_vol": 99,
+    "hard_stop": 1
+  },
+  "change_note": "비교 기준. 긴급 정지와 손절을 적용하지 않음."
+}

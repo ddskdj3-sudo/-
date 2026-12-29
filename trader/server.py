@@ -11,11 +11,12 @@ def serve(hub, host, port, every=60):
     if host not in ("127.0.0.1", "localhost") and not TOKEN:
         raise SystemExit("외부에 공개하려면 CONTROL_TOKEN 환경변수를 설정하세요(긴급 정지 버튼 보호).")
     lock, wake = threading.Lock(), threading.Event()
-    cache = {"b": b"{}", "m": b"[]"}
+    cache = {"b": b"{}", "m": b"[]", "l": b"{}"}
 
     def refresh():
         cache["b"] = json.dumps({**hub.export("server"), "need_token": bool(TOKEN)}, ensure_ascii=False).encode()
         cache["m"] = json.dumps(hub.meetings(), ensure_ascii=False).encode()
+        cache["l"] = json.dumps(hub.learn(), ensure_ascii=False).encode()
 
     def loop():
         while True:
@@ -45,6 +46,8 @@ def serve(hub, host, port, every=60):
                 return self._json(200, cache["b"])
             if self.path.split("?")[0] == "/meetings.json":
                 return self._json(200, cache["m"])
+            if self.path.split("?")[0] == "/learn.json":
+                return self._json(200, cache["l"])
             super().do_GET()
 
         def do_POST(self):
