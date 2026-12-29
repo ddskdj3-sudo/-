@@ -328,11 +328,11 @@ def test_21_public_endpoints_only():
 
 
 def test_22_eight_accounts_and_exports(tmp_path, monkeypatch):
-    """기존 6개 계좌는 그대로이고 선물 2개가 따로 추가된다. 비교표와 텔레그램 답변이 모두 만들어진다"""
+    """기존 6개 계좌는 그대로이고 선물 2개와 Claude 계좌가 따로 추가된다. 비교표와 텔레그램 답변이 모두 만들어진다"""
     h, m = fhub(tmp_path, monkeypatch, bot=True); s = tg(h, []); assert h.run() == "ok" and h.db.get("last_error") is None, h.db.get("last_error")
     assert [k for k, _, _ in h.accts] == list("ABCDEF") and [k for k, _, _ in h.futs] == ["G", "H"]
     ends = [e.s.meta("end") for _, _, e in h.all]; assert max(ends) - min(ends) < 5
-    d = json.loads(json.dumps(h.export())); assert {r["id"] for r in d["versus"]["rows"]} == set("ABCDEFGH") and d["accounts"].keys() == set("ABCDEF") and d["safety"]["cards"].keys() == set("ABCDEFGH")
+    d = json.loads(json.dumps(h.export())); assert {r["id"] for r in d["versus"]["rows"]} == set("ABCDEFGHI") and d["accounts"].keys() == set("ABCDEF") and d["safety"]["cards"].keys() == set("ABCDEFGHI")
     for c in ("safety", "limits", "exposure", "liquidation", "liquidations", "spot", "futures", "versus", "survival", "ranking", "compare", "positions", "history", "why", "report"):
         assert len(h.talk.answer(c)) > 20, c
     assert h.db.get("last_error") is None

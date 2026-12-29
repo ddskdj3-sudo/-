@@ -31,10 +31,25 @@ def forward(d, F, exps):
             continue
         m = json.loads(e["metrics"]); s = max(a, next((i for i, t in enumerate(F.t) if t > e["data_to"]), len(F)))
         if s >= len(F) - 1:
-            out.append({"hyp": e["hyp"], "title": HY.NAMES[e["hyp"]], "params": m["last"], "days": 0, "ret": 0, "hold": 0}); continue
+            out.append({"hyp": e["hyp"], "title": HY.NAMES.get(e["hyp"], e["title"]), "params": m["last"], "days": 0, "ret": 0, "hold": 0}); continue
         r = X.rets(X.pool_run(d, [(m["last"], a, 1, None)])[0][0])[s - a:]
-        out.append({"hyp": e["hyp"], "title": HY.NAMES[e["hyp"]], "params": m["last"], "days": round(len(r) / 6, 1), "ret": round(X.curve(r)[0], 4), "hold": round(F.c[-1] / F.c[s - 1] - 1, 4)})
+        out.append({"hyp": e["hyp"], "title": HY.NAMES.get(e["hyp"], e["title"]), "params": m["last"], "days": round(len(r) / 6, 1), "ret": round(X.curve(r)[0], 4), "hold": round(F.c[-1] / F.c[s - 1] - 1, 4)})
     return out
+
+
+def proposals(out):
+    """Claude가 제안한 가설. 형식을 다시 검증하고 등록된 전략군의 숫자만 쓴다(코드는 실행하지 않음)."""
+    from claude_ai.schema import Bad, hypothesis
+    L = []
+    try:
+        with open(os.path.join(out, "..", "ai_queue.json"), encoding="utf-8") as f:
+            for p in json.load(f)[:200]:
+                h = hypothesis(p)
+                if isinstance(p.get("id"), str) and p["id"][:1] == "C" and p["id"][1:].isdigit():
+                    L.append((p["id"], "Claude 제안", h["title"], h["family"], h["fixed"], h["grid"]))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, Bad):
+        pass
+    return L
 
 
 def main(data, out, per_day=None, first=6):
@@ -49,6 +64,8 @@ def main(data, out, per_day=None, first=6):
     log("관찰", f"4시간봉 {len(F):,}개({X.ds(F.t[0])}~{X.ds(F.t[-1])}). 현재 국면 {g[0]}: {g[1]}")
     n = per_day or (first if not done else HY.PER_DAY)
     todo = [h for h in HY.HYP if h[0] not in done][:n]
+    AI = proposals(out)
+    todo += [h for h in AI if h[0] not in done][:1]      # 많이 시험할수록 합격 기준(우연 보정)이 엄격해진다
     today = []
     for h in todo:
         if time.time() - t0 > 1500:
@@ -71,8 +88,8 @@ def main(data, out, per_day=None, first=6):
     left = [h for h in HY.HYP if h[0] not in {e["hyp"] for e in E}]
     log("제안", (f"검증을 통과한 가설 {len(ok)}개를 전진 시험 중. 충분한 새 자료가 쌓일 때까지 적용하지 않음" if ok else "검증을 통과한 가설이 없어 전략 변경을 제안하지 않음"))
     s = {"ts": time.time(), "sec": round(time.time() - t0), "coverage": cov, "bars": len(F), "from": F.t[0], "to": F.t[-1], "regime": g, "gates": HY.GATES, "today": today,
-         "experiments": [{**{k: e[k] for k in ("id", "ts", "hyp", "category", "title", "verdict")}, "name": HY.NAMES[e["hyp"]], "reasons": json.loads(e["reasons"]), "m": json.loads(e["metrics"])} for e in E],
-         "trials": HY.PRIOR_TRIALS + sum(json.loads(e["metrics"])["configs"] for e in E), "queue": [{"id": h[0], "category": h[1], "title": h[2]} for h in left], "plan": [f"{h[0]} {h[2]}" for h in left[:HY.PER_DAY]],
+         "experiments": [{**{k: e[k] for k in ("id", "ts", "hyp", "category", "title", "verdict")}, "name": HY.NAMES.get(e["hyp"], e["title"]), "reasons": json.loads(e["reasons"]), "m": json.loads(e["metrics"])} for e in E],
+         "trials": HY.PRIOR_TRIALS + sum(json.loads(e["metrics"])["configs"] for e in E), "queue": [{"id": h[0], "category": h[1], "title": h[2]} for h in left + [h for h in AI if h[0] not in {e["hyp"] for e in E}]], "plan": [f"{h[0]} {h[2]}" for h in left[:HY.PER_DAY]],
          "agents": sc, "ablation": ab, "portfolios": pf, "forward": fw, "delays": X.delays(data, F, params("v1")), "history": X.history(data, F),
          "timeline": [dict(r) for r in c.execute("SELECT ts,stage,text FROM timeline ORDER BY id DESC LIMIT 60")]}
     s["sec"] = round(time.time() - t0)

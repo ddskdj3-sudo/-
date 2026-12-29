@@ -6,7 +6,7 @@ from trader.stats import summary
 from trader.store import Store
 from . import families as FM
 
-NAMES = {"A": "기존 전략", "B": "멀티 에이전트", "C": "적응형 학습", "D": "기술 지표 전용", "E": "단순 보유", "F": "고수익 도전", "G": "격리마진 선물", "H": "멀티 에이전트 선물"}
+NAMES = {"A": "기존 전략", "B": "멀티 에이전트", "C": "적응형 학습", "D": "기술 지표 전용", "E": "단순 보유", "F": "고수익 도전", "G": "격리마진 선물", "H": "멀티 에이전트 선물", "I": "Claude 자율 투자"}
 FUT_FILES = {"G": "g1", "H": "h1"}
 FILES = {"C": "c1", "D": "d1", "E": "e1", "F": "f1"}
 ANCHOR = 1704067200   # 2024-01-01. 적응형 계좌가 후보들을 가상으로 돌리기 시작하는 고정 시점

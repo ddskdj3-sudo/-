@@ -103,3 +103,8 @@ python research/replay.py 180 out.json # 실제 엔진으로 과거 재생
 - `safety/`: 모든 가상 주문을 심사하는 독립 규칙. 사용법은 [docs/안전관리.md](docs/안전관리.md), 시험 결과는 [docs/안전시험.md](docs/안전시험.md)
 - `futures/`: OKX 공개 시세로 계산하는 격리마진 선물 계좌 G(추세), H(멀티 에이전트). 과거 검증은 `research/futures_backtest.py`
 - 기존 계좌 A~F의 원장은 그대로이며, 2026-12-29부터 새 주문에 안전 한도가 적용됩니다.
+
+## Claude 자율 투자 계좌 I (2026-12-30 추가)
+- `claude_ai/`: 예약 실행된 Claude가 자료를 조사해 `claude/nexus-ai` 브랜치에 보고서를 올리면, 엔진이 형식·시각·중복을 검증하고 안전 엔진 심사를 거쳐 가상 체결합니다. 보고서가 없으면 기다립니다.
+- 예약 지시문은 [claude_ai/PROMPT.md](claude_ai/PROMPT.md), 설정과 한계는 [docs/클로드예약.md](docs/클로드예약.md)
+- Claude의 전략 제안은 등록된 전략군의 숫자만 받으며, 연구 작업이 하루 1개씩 표본 밖으로 시험합니다. 매매에 자동 적용하지 않습니다.

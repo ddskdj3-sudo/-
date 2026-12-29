@@ -74,6 +74,12 @@ class Hub:
                     self.fut[k] = FutEngine(FutStore(os.path.join(d, v + ".db")), self.client, fm, json.load(f), C.DURATION, self.safety, k)
             except Exception as x:
                 self.fut_err[k] = type(x).__name__
+        self.ai, self.ai_err = None, None
+        try:
+            from claude_ai.desk import Desk
+            self.ai = Desk(self, d)
+        except Exception as x:      # Claude 계좌의 문제가 다른 계좌를 멈추지 않는다
+            self.ai_err = type(x).__name__
         self.bot.stranger = lambda n: self.safety.log("intruder", "warn", None, {"text": f"등록되지 않은 사용자가 봇에 보낸 메시지 {n}건을 읽지 않고 버렸습니다. 명령은 실행되지 않았습니다.", "notify": True}, f"intruder:{int(self.now() // 86400)}")
         self.safety.probes = [self._probe_control, self._probe_telegram]
         self.research = self._load_research(os.path.join(d, "research.json"))
@@ -99,7 +105,7 @@ class Hub:
 
     @property
     def all(self):
-        return self.accts + self.futs
+        return self.accts + self.futs + ([("I", league.NAMES["I"], self.ai.e)] if self.ai and self.ai.e.s.meta("start") else [])
 
     def _bars(self):
         import csv
@@ -146,7 +152,7 @@ class Hub:
             return False, "이미 처리한 명령"
         ok, why = self.safety.command(act, cid, src)
         if ok:
-            for e in (self.bench, self.multi, *self.lab.values(), *self.fut.values()):
+            for e in (self.bench, self.multi, *self.lab.values(), *self.fut.values(), self.ai and self.ai.e):
                 if e:
                     e.s.event(self.now(), "warn", act, "안전 엔진 상태: " + why, f"control:{cid}")
         return ok, why
@@ -284,6 +290,7 @@ class Hub:
         elif self.multi and res == "finished":
             self._tick(self.multi, codes)
         self._futures("H", res, end, codes)
+        self._claude(res, end, codes)
         self._safe("안전 감시", self._guard)
         self._safe("매매 알림", self._notify_trades)
         self._safe("성과 분석", self._perf)
@@ -303,6 +310,19 @@ class Hub:
             e.duration = end - self.now()      # 기존 실험과 같은 날 종료
         e.reports = self.reports()
         self._tick(e, codes)
+
+    def _claude(self, res, end, codes):
+        """검증된 Claude 보고서가 있으면 실행한다. 없으면 기다리며, 보유분의 보호 손절만 확인한다."""
+        a = self.ai
+        if not a or not end or a.e.s.meta("start") is None and res != "ok":
+            return
+        a.e.report = None
+        self._safe("Claude 보고서 받기", a.receive)
+        if a.e.s.meta("start") is None:
+            a.e.duration = end - self.now()      # 기존 실험과 같은 날 종료
+        self._tick(a.e, codes)
+        self._safe("Claude 기록", a.record)
+        self._safe("Claude 예측 채점", a.settle)
 
     def _tick(self, e, codes):
         try:
@@ -512,6 +532,9 @@ class Hub:
         wait = db.one("SELECT COUNT(*) FROM outbox WHERE sent_ts IS NULL")
         add("telegram", "텔레그램 봇", "off" if not self.bot.on else "bad" if not h or not h["ok"] else "warn" if wait else "ok", h["ts"] if h and self.bot.on else None,
             "연결 정보를 등록해야 합니다" if not self.bot.tok else "사용자 ID를 등록해야 합니다" if not self.bot.uid else ("정상 연결" + (f", 보내지 못해 다시 시도 중인 알림 {wait}건" if wait else "")) if h and h["ok"] else f"연결 실패 {h['err'] if h else ''}")
+        if self.ai_err or self.ai:
+            s = self.ai and self.ai.status()
+            add("claude", "Claude 분석", "bad" if self.ai_err else s["state"], s and s["last"], "Claude 기억 DB를 열 수 없음" if self.ai_err else s["text"])
         X = self.research
         add("research", "전략 연구", "off" if not X else "warn" if now - X["ts"] > 48 * 3600 else "ok", X and X["ts"], "첫 연구 결과를 기다리고 있습니다" if not X else f"가설 {len(X['experiments'])}개 시험 완료, 남은 가설 {len(X['queue'])}개")
         rel = self.reliability()
@@ -545,6 +568,13 @@ class Hub:
         for k, n, e in self.accts:
             for r in e.s.q("SELECT * FROM trades WHERE ts>=? ORDER BY id", since):
                 self.bot.once(f"trade:{e.st['version'][0]}:{r['id']}", lambda: self.talk.trade(k, n, e, r))
+        if self.ai:
+            for r in self.ai.e.s.q("SELECT * FROM trades WHERE ts>=? ORDER BY id", since):
+                self.bot.once(f"trade:I:{r['id']}", lambda: self.talk.trade("I", league.NAMES["I"], self.ai.e, r))
+            for r in self.ai.db.q("SELECT r.id FROM reports r JOIN execs e ON e.id=r.id WHERE r.ts>=? ORDER BY r.ts", since):
+                self.bot.once(f"claude:{r['id']}", lambda: self.talk.claude_report(r["id"]))
+            for r in self.ai.db.q("SELECT id,reason FROM reports WHERE status='rejected' AND ts>=? ORDER BY ts", since):
+                self.bot.once(f"claude:{r['id']}", f"[Claude] 보고서 거부\n받은 Claude 보고서가 검증을 통과하지 못해 실행하지 않았습니다.\n이유: {r['reason']}\n계좌는 그대로 두고 다음 분석을 기다립니다.")
         for k, n, e in self.futs:
             for r in e.s.q("SELECT * FROM ledger WHERE kind IN('OPEN','CLOSE','STOP','LIQ') AND ts>=? ORDER BY id", since):
                 self.bot.once(f"trade:{k}:{r['id']}", lambda: self.talk.ftrade(k, n, e, r))
@@ -602,6 +632,11 @@ class Hub:
         d["versus"] = league.versus(self.all)
         d["futures"] = {k: self._fut_export(k, n, e) for k, n, e in self.futs}
         d["safety"] = self._safety_export()
+        if self.ai:
+            d["claude"] = self.ai.export()
+            if self.ai.e.s.meta("start"):
+                m = snapshot(self.ai.e, mode); q = m["equity"]; st = max(1, len(q) // 600)
+                d["claude"]["account"] = {**{x: m[x] for x in ("status", "start", "summary", "position", "strategy", "trades", "chain_ok")}, "id": "I", "name": league.NAMES["I"], "equity": q[::st] + ([q[-1]] if q and (len(q) - 1) % st else []), "decisions": m["decisions"][:60]}
         nx = self.db
         R = self.reports()
         d["nexus"] = {"agents": [R.get(k) or self._empty(k) for k in A.ORDER], "health": self.health(), "cost": self.cost(), "reliability": self.reliability(),

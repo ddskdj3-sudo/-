@@ -9,13 +9,16 @@ COMMANDS = [("start", "시작"), ("status", "전체 시스템 상태"), ("balanc
             ("backtest", "백테스트 결과"), ("mistakes", "최근 실패 원인"), ("lessons", "검증된 학습 결과"), ("improvement", "실제 성능 개선 내역"), ("agentscore", "에이전트별 성과"), ("drawdown", "최대 낙폭"),
             ("benchmark", "비트코인 단순 보유 비교"), ("health", "전체 시스템 상태"), ("audit", "실제 AI 사용 여부 및 데이터 출처"), ("pause", "새 진입만 중지"), ("resume", "매매 재개(확인번호 필요)"), ("stop", "긴급 정지: 자동매매 전체 중지"),
             ("lock", "잠금: GitHub에서만 해제 가능"), ("close", "보유분 전체 정리(확인번호 필요)"), ("safety", "안전 상태"), ("limits", "안전 한도"), ("exposure", "계좌별 노출 금액"), ("liquidation", "청산 위험"), ("liquidations", "강제청산 기록"),
-            ("spot", "현물 계좌"), ("futures", "선물 계좌"), ("versus", "현물과 선물 비교"), ("survival", "계좌 생존 현황")]
+            ("spot", "현물 계좌"), ("futures", "선물 계좌"), ("versus", "현물과 선물 비교"), ("survival", "계좌 생존 현황"),
+            ("claude", "최근 실제 Claude 분석"), ("aiportfolio", "Claude 계좌 성과"), ("aidecision", "최근 Claude 투자 판단"), ("aimemory", "Claude의 누적 교훈과 예측 성적"), ("ailearning", "Claude의 최근 연구와 평가"), ("aicompare", "Claude와 알고리즘 비교"), ("aistatus", "Claude 연결 상태")]
 
 # 위에서부터 검사한다. 중지·재개는 질문으로 오해하지 않도록 명령형 문장만 인정한다.
 INTENTS = [
     ("confirm", r"^(확인|재개 ?확인|정리 ?확인|청산 ?확인)? ?\d{6}$"), ("lock", r"잠금(해|시켜|하자|$)|잠가"), ("close", r"^(보유분|포지션|전부|전체|다) ?(정리|청산|닫아|팔아)|다 팔아"),
     ("stop", r"긴급 ?정지(해|시켜|하자|$)|(매매|거래|전부|다|당장) ?(멈춰|중단해|정지해)"), ("pause", r"일시 ?(중지|정지)(해|시켜|하자|$)|잠깐 ?(멈춰|쉬어)"),
     ("resume", r"(재개|다시 ?시작)(해|시켜|하자|$)"),
+    ("aistatus", r"(클로드|claude).*(연결|상태|작동|돌아가|예약)"), ("aicompare", r"(클로드|claude).*(비교|알고리즘|나아|낫)"), ("aimemory", r"(클로드|claude).*(기억|교훈|배운)"), ("ailearning", r"(클로드|claude).*(연구|학습|가설)"), ("aiportfolio", r"(클로드|claude).*(수익|성과|계좌|자산|벌)"),
+    ("aidecision", r"(클로드|claude).*(판단|결정|매수|매도|샀|팔)"), ("claude", r"클로드|claude"),
     ("loss", r"(손실|손해|마이너스|잃).*(원인|이유|왜|뭐)|왜.*(손실|손해|마이너스|잃|떨어졌)"), ("why", r"왜|이유|근거"),
     ("audit", r"(진짜|실제).*(ai|인공지능)|언어 ?모델|자료 ?출처|데이터 ?출처"), ("lasttrade", r"마지막.*(매매|거래)|방금.*(매매|거래)|복기"), ("ranking", r"순위|랭킹|(제일|가장).*(잘|좋은|수익)|1등"),
     ("agentscore", r"에이전트.*(성적|성과|점수|맞)|누가.*맞"), ("mistakes", r"실수|실패"), ("lessons", r"배운|교훈"), ("improvement", r"개선"), ("backtest", r"백테스트|과거 ?성적"), ("research", r"연구|가설|실험 ?중"), ("learning", r"학습"), ("memory", r"기억|경험"),
@@ -108,9 +111,9 @@ class Bot:
             self.stranger(strangers)      # 누구인지는 공개 기록에 남기지 않고 횟수만 센다
         if ups:
             self.db.set("tg_offset", off)
-        if self.on and not self.db.get("tg_menu3"):
+        if self.on and not self.db.get("tg_menu4"):
             if self.call("setMyCommands", {"commands": [{"command": c, "description": d} for c, d in COMMANDS], "scope": {"type": "all_private_chats"}}):
-                self.db.set("tg_menu3", 1)
+                self.db.set("tg_menu4", 1)
         return out[-15:]
 
     def peek(self):
