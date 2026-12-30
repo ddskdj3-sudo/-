@@ -69,6 +69,18 @@ def metrics(e, since=None):
     return out
 
 
+def by_market(e, since):
+    """비트코인이 하루 1% 넘게 오른 날·내린 날·그 사이로 나눈 하루 평균 수익률."""
+    D = {}
+    for r in e.s.q("SELECT ts,price,value FROM equity WHERE ts>=? ORDER BY ts", since):
+        D[int((r["ts"] + C.KST) // 86400)] = (r["price"], r["value"])
+    k = sorted(D); o = {"상승일": [], "횡보일": [], "하락일": []}
+    for a, b in zip(k, k[1:]):
+        if b == a + 1 and D[a][1]:
+            m = D[b][0] / D[a][0] - 1; o["상승일" if m > .01 else "하락일" if m < -.01 else "횡보일"].append(D[b][1] / D[a][1] - 1)
+    return {x: {"n": len(v), "avg": sum(v) / len(v) if v else None} for x, v in o.items()}
+
+
 def versus(accts):
     """현물 6개와 선물 2개를 완전히 같은 시간 구간에서 비교. 선물은 원화→USDT 환전 비용과 환율 변화까지 포함한 원화 기준."""
     T = table(accts)
@@ -79,6 +91,7 @@ def versus(accts):
         if e.fut:
             i = e.info()
             r.update(liqs=i["liqs"], funding=i["funding"], survive=i["survive"], ret_usdt=i["usdt"] / i["usdt0"] - 1 if i["usdt"] is not None else None, fx_ret=i["fx"] / i["fx0"] - 1 if i["fx"] else None)
+        r["market"] = by_market(e, T["since"])
     n = min((r["closed"] for r in T["rows"] if r["fut"]), default=0)
     T["uncertain"] = f"선물 계좌의 완료 거래가 가장 적은 쪽은 {n}건입니다. 거래 30건과 90일이 쌓이기 전에는 현물과 선물 가운데 무엇이 나은지 통계로 말할 수 없습니다."
     return T

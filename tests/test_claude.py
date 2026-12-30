@@ -50,7 +50,7 @@ def test_full_cycle_buy_hold_sell(tmp_path, monkeypatch):
     a = rep(m.t, px(), "BUY"); send(a)
     p = e.position(); assert p and abs(summary(e.s)["cash"] - 250_000) < 2 and e.p["hard_stop"] == .05
     t = [x for _, x in s if x.startswith("[Claude 분석]")]; assert len(t) == 1
-    for w in ("세계 시장", "주요 뉴스", "https://a.example/1", "Claude의 평가", "BUY", "주요 근거", "위험과 불확실성", "과거 교훈", "Claude 계좌", "다음 분석", "claude-opus-5-6", "직접 실행", "매수 체결"): assert w in t[0], w
+    for w in ("세계 시장", "주요 뉴스", "https://a.example/1", "Claude의 평가", "BUY", "상승 근거", "하락 근거", "불확실성", "비트코인 ", "과거 교훈", "Claude 계좌", "다음 분석", "claude-opus-5-6", "직접 실행", "매수 체결"): assert w in t[0], w
     h.run(); assert e.s.one("SELECT COUNT(*) FROM trades") == 1 and sum(x.startswith("[Claude 분석]") for _, x in s) == 1
     k = next(i for i, b in enumerate(BARS) if b[0] > m.t); closed = False
     for j in range(20):
@@ -136,3 +136,54 @@ def test_publish_only_touches_its_branch(tmp_path, monkeypatch):
     B = str(tmp_path / "o.git"); assert g("for-each-ref", "--format=%(refname)", cwd=B).split() == ["refs/heads/claude/nexus-ai", "refs/heads/main"] and g("rev-parse", "main", cwd=B) == main
     v = json.loads(g("show", "claude/nexus-ai:latest.json", cwd=B)); assert v["usage"]["output"] == 70 and v["usage"]["searches"] == 1; assert v["usage"]["models"] == ["claude-opus-5-6"]
     assert len(g("ls-tree", "-r", "--name-only", "claude/nexus-ai", cwd=B).split()) == 3 and X.check(json.dumps(v).encode(), time.time())["id"] == v["id"]
+
+
+def test_compact_brief_and_modes(tmp_path, monkeypatch):
+    """압축 자료는 짧고 필요한 기억을 담으며, 변화가 없으면 가볍게, 상한에 닿으면 건너뛴다"""
+    from claude_ai import compact as CP
+    h, m, send, _ = desk(tmp_path); b = h.ai.package(); assert b["mode"] == "full" and len(b["text"]) < 7000 and len(b["text"]) < len(json.dumps(h.ai.brief(), ensure_ascii=False)) / 2
+    r = rep(m.t, m.ticker()["price"]); send(r); m.t += 600; h.run(); b = h.ai.package(); assert b["mode"] == "light" and "HOLD" in b["text"] and "가격이 무너지면" in b["text"]
+    h.db.db.execute("INSERT INTO watch(ts,kind,level,text,price,k) VALUES(?,?,?,?,?,?)", (m.t, "가격", "high", "시험 급락", 1, "z")); b = h.ai.package(); assert b["mode"] == "full" and "시험 급락" in b["text"]
+    monkeypatch.setattr(CP, "budget", lambda: (0.0, 1)); assert h.ai.package()["mode"] == "skip"
+    N = lambda i, t, c, a="": dict(ts=100 + i, title=t, cats=c, source=f"s{i}", also=a, official=0)
+    o, n = CP.news([N(1, "Fed holds interest rates steady at 4 percent", "금리·연준"), N(2, "Fed holds interest rates steady, says Powell", "금리·연준"), N(3, "Local football result", ""), N(-200, "old", "규제")], 50); assert len(o) == 1 and n == 3
+
+
+def test_short_report_rules_and_usage_by_model():
+    r = rep(time.time(), 9e7); X.brevity(r)
+    with pytest.raises(X.Bad, match="market"): X.brevity({**r, "market": "가" * 451})
+    Z = dict(input=0, cache_write_5m=0, cache_write_1h=0)
+    u = {"searches": 0, "models": ["claude-opus-5-6", "claude-haiku-5-5"], "by": {"claude-opus-5-6": {**Z, "output": 1_000_000, "cache_read": 0}, "claude-haiku-5-5": {**Z, "output": 0, "cache_read": 1_000_000}}}
+    assert X.cost(u) == pytest.approx(20.05)
+
+
+def test_event_run_only_when_engine_asked(tmp_path):
+    """추가 분석은 엔진이 요청한 경우에만 같은 구간에 하나 더 받는다"""
+    h, m, send, _ = desk(tmp_path); p = m.ticker()["price"]; send(rep(m.t, p)); ev = lambda: rep(m.t, p, trigger="event", cycle=int(m.t // 14400) * 14400 + 1)
+    send(ev()); assert "요청하지 않은" in h.ai.db.q("SELECT reason FROM reports ORDER BY rowid DESC LIMIT 1")[0]["reason"]
+    h.db.set("ai_fired", m.t); send(ev()); send(ev()); assert [x["status"] for x in h.ai.db.q("SELECT status FROM reports ORDER BY rowid")] == ["accepted", "rejected", "accepted", "rejected"]
+
+
+def test_watch_and_fire_limits(tmp_path, monkeypatch):
+    """급변은 한 번만 알리고, 토큰이 없으면 Claude를 부르지 않으며, 있어도 하루 한 번이다"""
+    from nexus import watch
+    h, m, send, s = desk(tmp_path, monkeypatch, True); f = []; monkeypatch.setattr(h, "_fire", lambda u, t: f.append(1) or True)
+    monkeypatch.setattr(watch, "scan", lambda h: None)
+    ev = lambda k: h.db.db.execute("INSERT INTO watch(ts,kind,level,text,price,k) VALUES(?,?,?,?,?,?)", (m.t, "가격 급락 " + k, "high", "시험", 1, k))
+    ev("a"); h._watch(); h._watch(); W = [x for _, x in s if x.startswith("[감시]")]; assert len(W) == 1 and "꺼져 있음" in W[0] and not f
+    monkeypatch.setenv("CLAUDE_FIRE_URL", "u"); monkeypatch.setenv("CLAUDE_FIRE_TOKEN", "t"); monkeypatch.setattr(h.ai, "next_time", lambda: m.t + 7200)
+    ev("b"); ev("c"); h._watch(); assert len(f) == 1 and "한도" in [x for _, x in s if x.startswith("[감시]")][-1]
+    monkeypatch.undo(); assert not h._fire("https://evil.example/fire", "t")
+
+
+def test_watch_scan_real_moves(tmp_path):
+    from nexus import watch
+    h, m, send, _ = desk(tmp_path); st = h.bench.s; n = lambda: h.db.one("SELECT COUNT(*) FROM watch WHERE kind LIKE '가격%'"); a = n(); old = m.ticker; p = old()["price"]
+    m.t += 3600; m.ticker = lambda: {"price": p * .96, "ts": m.t}; h.run(); assert n() == a + 1; m.t += 900; h.run(); assert n() == a + 1 and watch.interval(h)["runs"] >= 3
+
+
+def test_late_alert_once(tmp_path, monkeypatch):
+    """정기 분석이 90분 넘게 안 오면 이유와 함께 한 번만 알린다"""
+    from claude_ai import desk as DK
+    h, m, send, s = desk(tmp_path, monkeypatch, True); c = int(m.t // 14400) * 14400; monkeypatch.setattr(DK, "START", c)
+    m.t = c + 720 + 5401; h.run(); m.t += 600; h.run(); L = [x for _, x in s if "정기 분석이 오지 않았습니다" in x]; assert len(L) == 1

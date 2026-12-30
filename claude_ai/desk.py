@@ -3,11 +3,12 @@ import json, math, os, time
 from trader import config as C, strategy as S
 from trader.stats import summary
 from trader.store import Store
-from . import inbox, schema as X
+from . import compact, inbox, schema as X
 from .engine import ClaudeEngine
 from .store import AIStore
 
 BAR, OFFSET = 14400, 12 * 60      # 4시간봉이 끝나고 12분 뒤에 분석 시작
+START, LATE = 1798646400, 90 * 60      # 자동 일정의 첫 구간(2026-12-31 01:00 KST), 이만큼 늦으면 알림
 
 
 class Desk:
@@ -27,6 +28,8 @@ class Desk:
         if raw is not None:
             try:
                 r = X.check(raw, now, lambda i: bool(db.one("SELECT 1 FROM reports WHERE id=?", i)), lambda c: bool(db.one("SELECT 1 FROM reports WHERE cycle=? AND status='accepted'", c)), self.h.client.ticker()["price"])
+                if r["trigger"] == "event" and now - kv.get("ai_fired", 0) > 7200:
+                    raise X.Bad("엔진이 요청하지 않은 추가 분석")
                 db.db.execute("INSERT INTO reports VALUES(?,?,?,?,?,?,?,?)", (r["id"], r["cycle"], now, "accepted", None, r["trigger"], r["price"], json.dumps(r, ensure_ascii=False)))
                 self._learn(r, now)
             except (X.Bad, TypeError, AttributeError, KeyError) as x:
@@ -77,10 +80,37 @@ class Desk:
         # 예약 실행이 시작된 뒤 보고서가 오지 않은 구간
         first = self.db.one("SELECT MIN(cycle) FROM reports WHERE trigger='scheduled' AND status='accepted'")
         c = int(now // BAR) * BAR - BAR
+        first = min(first or 9e9, START - BAR) if now > START else first
         while first and c > first and c > now - 3 * 86400:
+            if self.db.one("SELECT 1 FROM skips WHERE cycle=?", c):
+                c -= BAR; continue
             if not self.db.one("SELECT 1 FROM reports WHERE cycle=? AND status='accepted'", c):
                 self.db.db.execute("INSERT OR IGNORE INTO missed VALUES(?,?)", (c, now))
             c -= BAR
+
+    def overdue(self):
+        """이번 구간의 자동 분석이 예정보다 90분 넘게 오지 않았으면 (구간, 이유)."""
+        now = self.h.now(); c = int(now // BAR) * BAR
+        if c < START or now < c + OFFSET + LATE or self.db.one("SELECT 1 FROM reports WHERE cycle IN(?,?) AND status='accepted'", c, c + 1) or self.db.one("SELECT 1 FROM skips WHERE cycle=?", c):
+            return None
+        r = self.db.q("SELECT reason FROM reports WHERE status='rejected' AND ts>=? ORDER BY ts DESC LIMIT 1", c)
+        return c, r[0]["reason"] if r else "보고서가 도착하지 않음"
+
+    def spent(self, now):
+        return sum(X.cost(json.loads(r["body"])["usage"]) or 0 for r in self.db.q("SELECT body FROM reports WHERE status='accepted' AND ts>?", now - 86400))
+
+    def last_full(self):
+        return max((json.loads(r["body"])["created"] for r in self.db.q("SELECT body FROM reports WHERE status='accepted' ORDER BY ts DESC LIMIT 12") if json.loads(r["body"]).get("mode", "full") == "full"), default=None)
+
+    def package(self):
+        """state 브랜치에 올릴 자료. 전체 자료 대신 압축한 글만 싣는다."""
+        b = self.brief(); t, m, why = compact.build(self, b, self.h.now()); i = b["indicators"]
+        if m == "skip" and self.h.now() >= START:
+            c = b["cycle"]
+            if not self.db.one("SELECT 1 FROM reports WHERE cycle=? AND status='accepted'", c) and self.h.now() - c < OFFSET + 1800:
+                self.db.db.execute("INSERT OR IGNORE INTO skips VALUES(?,?,?)", (c, self.h.now(), why))
+        fired = self.h.db.get("ai_fired", 0)
+        return {"note": b["note"], "generated": b["generated"], "cycle": b["cycle"], "price": b["price"], "can_enter": b["safety"]["can_enter"], "mode": m, "mode_why": why, "event_run": self.h.now() - fired < 1500, "state": {"rsi14": i["rsi14"], "ann_vol": i["ann_vol_10d"], "regime": i["regime"][0]} if i else None, "text": t}
 
     def record(self):
         """이번 보고서가 실제로 어떻게 처리됐는지 남긴다."""
@@ -95,6 +125,9 @@ class Desk:
                 self.db.db.execute("INSERT INTO execs VALUES(?,?,?,?)", (r["id"], self.h.now(), "NONE", "정지 상태이거나 만료되어 실행하지 않음"))
         self.db.backup()
 
+    def next_time(self):
+        return (int((self.h.now() - OFFSET) // BAR) + 1) * BAR + OFFSET
+
     # ── 상태 ─────────────────────────────────────────
     def status(self):
         now, q = self.h.now(), self.db
@@ -105,15 +138,17 @@ class Desk:
             s = ("ok", "예약 분석 작동 중") if age < 5.5 * 3600 else ("warn", f"마지막 예약 분석이 {age / 3600:.1f}시간 전. 구독 한도나 예약 상태 확인 필요")
         else:
             s = ("warn", "직접 실행한 분석만 있음. 예약 분석은 아직 확인되지 않음") if last else ("off", "아직 실제 Claude 분석이 없음")
-        nx = (int((now - OFFSET) // BAR) + 1) * BAR + OFFSET
-        return {"state": s[0], "text": s[1], "last": last and last["ts"], "last_scheduled": sch[0]["ts"] if sch else None, "next": nx if sch else None, "accepted": n("status='accepted'"), "scheduled": n("status='accepted' AND trigger='scheduled'"), "rejected": n("status='rejected'"),
-                "missed": q.one("SELECT COUNT(*) FROM missed"), "missed_list": [r["cycle"] for r in q.q("SELECT cycle FROM missed ORDER BY cycle DESC LIMIT 20")], "rejects": [{"ts": r["ts"], "why": r["reason"]} for r in q.q("SELECT ts,reason FROM reports WHERE status='rejected' ORDER BY ts DESC LIMIT 10")]}
+        nx = self.next_time()
+        return {"state": s[0], "text": s[1], "last": last and last["ts"], "last_scheduled": sch[0]["ts"] if sch else None, "next": nx if sch or now > START - BAR else None, "accepted": n("status='accepted'"), "scheduled": n("status='accepted' AND trigger='scheduled'"), "rejected": n("status='rejected'"),
+                "missed": q.one("SELECT COUNT(*) FROM missed"), "skipped": q.one("SELECT COUNT(*) FROM skips"), "missed_list": [r["cycle"] for r in q.q("SELECT cycle FROM missed ORDER BY cycle DESC LIMIT 20")], "rejects": [{"ts": r["ts"], "why": r["reason"]} for r in q.q("SELECT ts,reason FROM reports WHERE status='rejected' ORDER BY ts DESC LIMIT 10")]}
 
     def usage(self):
         R = [json.loads(r["body"]) for r in self.db.q("SELECT body FROM reports WHERE status='accepted' ORDER BY ts DESC LIMIT 400")]
         c = [X.cost(b["usage"]) for b in R]; known = [x for x in c if x is not None]
         avg = sum(known) / len(known) if known else None
-        return {"runs": len(R), "output": sum(b["usage"]["output"] for b in R), "input": sum(b["usage"]["input"] + b["usage"]["cache_read"] + b["usage"]["cache_write_5m"] + b["usage"]["cache_write_1h"] for b in R), "searches": sum(b["usage"]["searches"] for b in R),
+        by = [{"id": b["id"], "ts": b["created"], "mode": b.get("mode", "full"), "prompt": b["prompt_version"], "input": sum(b["usage"][k] for k in ("input", "cache_read", "cache_write_5m", "cache_write_1h")), "output": b["usage"]["output"], "turns": b["usage"]["turns"], "peak": b["usage"].get("peak", 0), "usd": x} for b, x in zip(R, c)]
+        cap, _ = compact.budget()
+        return {"recent": by[:20], "day_usd": self.spent(self.h.now()), "cap_usd": cap, "skips": [dict(r) for r in self.db.q("SELECT * FROM skips ORDER BY cycle DESC LIMIT 10")], "runs": len(R), "output": sum(b["usage"]["output"] for b in R), "input": sum(b["usage"]["input"] + b["usage"]["cache_read"] + b["usage"]["cache_write_5m"] + b["usage"]["cache_write_1h"] for b in R), "searches": sum(b["usage"]["searches"] for b in R),
                 "minutes": sum(b["created"] - b["started"] for b in R) / 60, "models": sorted({m for b in R for m in b["usage"]["models"]}), "api_usd": sum(known) if known else None, "api_avg": avg, "api_month": avg * 180 if avg is not None else None, "unknown": len(R) - len(known)}
 
     def similar(self, n=8):
@@ -178,5 +213,5 @@ class Desk:
             R.append({**o, "body": {k: b[k] for k in b if k not in ("decision", "predictions")}} if len(R) < 8 else o)
         E = {x["hyp"]: x for x in (self.h.research or {}).get("experiments", [])}
         fw = {x["hyp"]: x for x in (self.h.research or {}).get("forward", [])}
-        return {"status": self.status(), "usage": self.usage(), "score": q.score(), "reports": R, "lessons": [dict(r) for r in q.q("SELECT * FROM lessons ORDER BY n DESC LIMIT 60")], "tags": {r["tag"]: r["n"] for r in q.q("SELECT tag,COUNT(*) n FROM lessons GROUP BY tag ORDER BY n DESC")},
+        return {"status": self.status(), "usage": self.usage(), "score": q.score(), "calibration": q.calibration(), "reports": R, "lessons": [dict(r) for r in q.q("SELECT * FROM lessons ORDER BY n DESC LIMIT 60")], "tags": {r["tag"]: r["n"] for r in q.q("SELECT tag,COUNT(*) n FROM lessons GROUP BY tag ORDER BY n DESC")},
                 "proposals": [{"id": r["id"], "ts": r["ts"], "title": r["title"], "why": r["why"], "spec": json.loads(r["spec"]), "result": {"verdict": E[r["id"]]["verdict"], "reasons": E[r["id"]]["reasons"], "m": {k: E[r["id"]]["m"][k] for k in ("ret", "sharpe", "mdd", "trades", "hold_ret")}} if r["id"] in E else None, "forward": fw.get(r["id"])} for r in q.q("SELECT * FROM proposals ORDER BY ts DESC LIMIT 40")]}

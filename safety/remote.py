@@ -13,7 +13,7 @@ def on():
 
 def git(*a, inp=None):
     try:
-        r = subprocess.run(["git", *a], input=inp, capture_output=True, text=True, timeout=25, env={**{k: v for k, v in os.environ.items() if not k.startswith("TELEGRAM")}, **ID, "GIT_TERMINAL_PROMPT": "0"})
+        r = subprocess.run(["git", *a], input=inp, capture_output=True, text=True, timeout=25, env={**{k: v for k, v in os.environ.items() if not k.startswith(("TELEGRAM", "CLAUDE_FIRE"))}, **ID, "GIT_TERMINAL_PROMPT": "0"})
     except (OSError, subprocess.TimeoutExpired) as e:
         raise Unverified(f"정지 저장소 응답 없음: {type(e).__name__}") from None
     if r.returncode:

@@ -213,8 +213,11 @@ def test_changed_strategy_requires_new_version(tmp_path):
 def test_no_real_trading_code():
     src = "".join(open(os.path.join(ROOT, "trader", f), encoding="utf-8").read() for f in os.listdir(os.path.join(ROOT, "trader")) if f.endswith(".py"))
     src += "".join(open(os.path.join(ROOT, "nexus", f), encoding="utf-8").read() for f in os.listdir(os.path.join(ROOT, "nexus")) if f.endswith(".py"))
-    src += "".join(open(os.path.join(ROOT, d, f), encoding="utf-8").read() for d in ("safety", "futures", "lab") for f in os.listdir(os.path.join(ROOT, d)) if f.endswith(".py"))
+    src += "".join(open(os.path.join(ROOT, d, f), encoding="utf-8").read() for d in ("safety", "futures", "lab", "claude_ai") for f in os.listdir(os.path.join(ROOT, d)) if f.endswith(".py"))
     src = src.replace('h["Authorization"] = "Bearer " + os.environ["GITHUB_TOKEN"]', "").replace('"Authorization": "Bearer " + os.environ["GITHUB_TOKEN"]', "")   # GitHub 자체 토큰 두 곳만 예외
+    # Claude 예약 추가 실행 한 곳만 예외. 주소가 Anthropic 예약 API가 아니면 보내지 않는 검사가 바로 앞에 있어야 한다
+    assert src.count("CLAUDE_FIRE_TOKEN") <= 1 and r'fullmatch(r"https://api\.anthropic\.com/v1/claude_code/routines/trig_\w+/fire", url)' in src
+    src = src.replace('{"Authorization": "Bearer " + tok, "anthropic-beta"', "", 1)
     for w in (r"v1/orders?\b", r"Authorization", r"access_key", r"secret_key", r"\bjwt\b", r"v1/withdraws", r"v1/accounts"):
         assert not re.search(w, src), w
     with pytest.raises(PermissionError):

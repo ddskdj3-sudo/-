@@ -291,6 +291,7 @@ class Hub:
             self._tick(self.multi, codes)
         self._futures("H", res, end, codes)
         self._claude(res, end, codes)
+        self._safe("변동 감시", self._watch)
         self._safe("안전 감시", self._guard)
         self._safe("매매 알림", self._notify_trades)
         self._safe("성과 분석", self._perf)
@@ -323,6 +324,45 @@ class Hub:
         self._tick(a.e, codes)
         self._safe("Claude 기록", a.record)
         self._safe("Claude 예측 채점", a.settle)
+
+    def _watch(self):
+        """변동 감시와, 설정돼 있을 때만 하는 급변 추가 분석."""
+        from . import watch
+        watch.scan(self)
+        if not self.ai:
+            return
+        from claude_ai import compact
+        now, a = self.now(), self.ai
+        for r in self.db.q("SELECT * FROM watch WHERE level='high' AND ts>? ORDER BY ts", now - 7200):
+            done = self.db.get(f"watch_msg:{r['id']}")
+            if done:      # 이미 처리한 사건. 전송에 실패했을 때만 다시 보낸다
+                self.bot.once(f"watch:{r['id']}", done)
+                continue
+            nx, last = a.next_time(), a.db.last()
+            url, tok = os.environ.get("CLAUDE_FIRE_URL", ""), os.environ.get("CLAUDE_FIRE_TOKEN", "")
+            cap, n = compact.budget()
+            why = "추가 분석 기능이 꺼져 있음" if not (url and tok) else "하루 추가 분석 한도 사용" if self.db.one("SELECT COUNT(*) FROM sent WHERE k LIKE 'fired:%' AND ts>?", now - 86400) >= n else \
+                "정기 분석이 곧 시작됨" if nx - now < 3600 else "방금 분석을 마침" if last and now - last["ts"] < 3600 else "사용량 상한에 도달" if a.spent(now) >= cap else None
+            if not why:
+                self.db.db.execute("INSERT OR IGNORE INTO sent VALUES(?,?)", (f"fired:{r['id']}", now))      # 실패해도 다시 부르지 않는다
+                why = "추가 분석 요청 실패" if not self._fire(url, tok) else None
+            t = "Claude 추가 분석을 요청했습니다. 보통 20분 안에 결과가 옵니다." if not why else f"다음 정기 분석({time.strftime('%H:%M', time.gmtime(nx + C.KST))})에 이 내용을 전달합니다. ({why})"
+            m = f"[감시] {r['kind']}\n{r['text']}\n\n{t}\n약 15분 간격으로 확인한 값이며 실시간이 아닙니다."
+            self.db.set(f"watch_msg:{r['id']}", m)
+            self.bot.once(f"watch:{r['id']}", m)
+            if r["k"].startswith("news:"):      # 같은 기사를 뉴스 알림으로 또 보내지 않는다
+                self.db.db.execute("INSERT OR IGNORE INTO sent VALUES(?,?)", (r["k"], now))
+
+    def _fire(self, url, tok):
+        import re, urllib.request
+        if not re.fullmatch(r"https://api\.anthropic\.com/v1/claude_code/routines/trig_\w+/fire", url):
+            return False
+        try:
+            urllib.request.urlopen(urllib.request.Request(url, b"{}", {"Authorization": "Bearer " + tok, "anthropic-beta": "experimental-cc-routine-2026-04-01", "anthropic-version": "2023-06-01", "Content-Type": "application/json"}), timeout=20).close()
+        except OSError:
+            return False
+        self.db.set("ai_fired", self.now())
+        return True
 
     def _tick(self, e, codes):
         try:
@@ -573,6 +613,11 @@ class Hub:
                 self.bot.once(f"trade:I:{r['id']}", lambda: self.talk.trade("I", league.NAMES["I"], self.ai.e, r))
             for r in self.ai.db.q("SELECT r.id FROM reports r JOIN execs e ON e.id=r.id WHERE r.ts>=? ORDER BY r.ts", since):
                 self.bot.once(f"claude:{r['id']}", lambda: self.talk.claude_report(r["id"]))
+            late = self.ai.overdue()
+            if late:
+                self.bot.once(f"claude_late:{late[0]}", f"[Claude] 정기 분석이 오지 않았습니다\n예정 {time.strftime('%m-%d %H:%M', time.gmtime(late[0] + 720 + C.KST))}, 90분 넘게 확인되지 않았습니다.\n이유: {late[1]}\nClaude 구독 한도에 걸렸거나 예약이 실패했을 수 있습니다. 계좌 I는 그대로 두고 다음 분석을 기다립니다.")
+            for r in self.ai.db.q("SELECT * FROM skips WHERE ts>=?", since):
+                self.bot.once(f"claude_skip:{r['cycle']}", f"[Claude] 이번 정기 분석을 건너뜁니다\n{r['why']}. 구독 사용량을 아끼기 위한 자동 조치이며 청구는 없습니다.")
             for r in self.ai.db.q("SELECT id,reason FROM reports WHERE status='rejected' AND ts>=? ORDER BY ts", since):
                 self.bot.once(f"claude:{r['id']}", f"[Claude] 보고서 거부\n받은 Claude 보고서가 검증을 통과하지 못해 실행하지 않았습니다.\n이유: {r['reason']}\n계좌는 그대로 두고 다음 분석을 기다립니다.")
         for k, n, e in self.futs:
@@ -632,6 +677,8 @@ class Hub:
         d["versus"] = league.versus(self.all)
         d["futures"] = {k: self._fut_export(k, n, e) for k, n, e in self.futs}
         d["safety"] = self._safety_export()
+        from . import watch
+        d["monitor"] = watch.interval(self)
         if self.ai:
             d["claude"] = self.ai.export()
             if self.ai.e.s.meta("start"):

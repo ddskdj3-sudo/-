@@ -442,12 +442,18 @@ class Talk:
         return L + ["상승 확률: " + ", ".join(f"{p['hours']}시간 {p['p_up']:.0%}" for p in b["predictions"]), "처리 결과: " + (x[0]["result"] if x else "처리 대기")]
 
     def claude_report(self, i):
-        a = self.h.ai; b = a.db.body(i); r = {"id": i, "body": b}; m = summary(a.e.s); s = a.status()
+        a = self.h.ai; b = a.db.body(i); r = {"id": i, "body": b}; m = summary(a.e.s); s = a.status(); d = b["decision"]
         cut = lambda t, n: t if len(t) <= n else t[:n - 1] + "…"
-        L = ["[Claude 분석] " + self._ai_head(r), "", "■ 세계 시장", cut(b["market"], 500), "", "■ 주요 뉴스"] + ([f"• {x['title']} ({x['source']}" + (f", {kst(x['published'])}" if x["published"] else ", 시각 미확인") + f")\n   {x['url']}" for x in b["news"][:4]] or ["확인한 뉴스 없음"])
-        L += ["", "■ Claude의 평가", cut(b["assessment"], 600), "", "■ 투자 판단(모의)"] + self._ai_dec(r) + ["", "■ 주요 근거"] + ["상승: " + cut(x, 160) for x in b["bull"][:2]] + ["하락: " + cut(x, 160) for x in b["bear"][:2]]
-        L += ["", "■ 위험과 불확실성"] + [f"• {cut(x, 160)}" for x in b["risks"][:3]] + ["틀렸다고 볼 조건: " + cut(b["invalidation"][0], 200)] + ["", "■ 적용한 과거 교훈"] + ([f"• {cut(x, 160)}" for x in b["lessons_applied"][:3]] or ["이번 분석에 적용한 과거 교훈 없음"])
-        return "\n".join(L + ["", f"■ Claude 계좌: {won(m['value'])}, 누적 {pc(m['ret'])}, 단순보유 {pc(m['hold_ret'])}, 낙폭 {m['mdd']:.1%}", "다음 분석: " + (f"{kst(s['next'])} 예정(구독 한도에 따라 늦거나 빠질 수 있음)" if s["next"] else "예약이 확인되지 않아 정해지지 않음"), f"판단 번호 {i}", "모의투자이며 투자 조언이 아닙니다."])
+        x = a.db.q("SELECT * FROM execs WHERE id=?", i); up = {p["hours"]: p["p_up"] for p in b["predictions"]}
+        kind = {"scheduled": "정기", "event": "급변 추가", "manual": "직접 실행"}[b["trigger"]] + (" · 가벼운 분석" if b.get("mode") == "light" else "")
+        L = [f"[Claude 분석] {d['action']} ({ {'BUY': '매수', 'SELL': '매도', 'HOLD': '유지'}[d['action']]})", f"{kst(b['created'])} · {kind}", f"비트코인 {won(b['price'])}", "", d["summary"], "처리: " + (x[0]["result"] if x else "대기")]
+        if d["action"] == "BUY":
+            L.append(f"비중 {d['size_pct']:g}%, 손절 -{d['stop_pct']:g}%")
+        L += ["", "■ 불확실성", f"확신도 {d['confidence']:.0%}, 오를 확률 24시간 {up[24]:.0%}, 72시간 {up[72]:.0%}", "", "■ 세계 시장", cut(b["market"], 350), "", "■ Claude의 평가", cut(b["assessment"], 350)]
+        L += ["", "■ 상승 근거"] + [f"• {cut(y, 130)}" for y in b["bull"][:2]] + ["", "■ 하락 근거"] + [f"• {cut(y, 130)}" for y in b["bear"][:2]]
+        L += ["", "■ 주요 뉴스"] + ([f"• {cut(y['title'], 80)} ({y['source']})\n{y['url']}" for y in b["news"][:3]] or ["없음"])
+        L += ["", "■ 위험", f"• {cut(b['risks'][0], 130)}", f"• 틀렸다고 볼 조건: {cut(b['invalidation'][0], 130)}", "", "■ 적용한 과거 교훈"] + ([f"• {cut(y, 130)}" for y in b["lessons_applied"][:2]] or ["이번 분석에 적용한 과거 교훈 없음"])
+        return "\n".join(L + ["", f"■ Claude 계좌 {won(m['value'])}", f"누적 {pc(m['ret'])}, 단순보유 {pc(m['hold_ret'])}, 낙폭 {m['mdd']:.1%}", f"다음 분석 {kst(s['next'])} 예정" if s["next"] else "다음 분석: 예약 확인 전", f"모델 {', '.join(b['usage']['models']) or '확인 불가'} · {i[-8:]}", "모의투자이며 투자 조언이 아닙니다."])
 
     def a_claude(self):
         a, r, e = self._ai()
@@ -471,6 +477,8 @@ class Talk:
     def _brier(self):
         L = []
         for h, v in self.h.ai.db.score().items():
+            if v["n"]:
+                L.append(f"• {h}시간 예측 추세: {v['trend']}")
             L.append(f"• {h}시간 예측: " + (f"{v['n']}건, 브라이어 {v['brier']:.3f} (0.25보다 낮아야 동전 던지기보다 나음)" + (f", 방향 적중 {v['hit']:.0%} ({v['directional']}건)" if v["hit"] is not None else "") + (" 표본 부족" if v["n"] < 30 else "") if v["n"] else "채점 전"))
         return L
 
@@ -505,8 +513,8 @@ class Talk:
             return e
         s, u = a.status(), a.usage()
         L = ["Claude 연결 상태", f"{DOT[s['state']]} {s['text']}", f"마지막 분석: {kst(s['last']) + ' (' + ago(self.h.now() - s['last']) + ')' if s['last'] else '없음'}", f"마지막 예약 분석: {kst(s['last_scheduled']) if s['last_scheduled'] else '확인된 적 없음'}", f"다음 예정: {kst(s['next']) if s['next'] else '정해지지 않음'}",
-             f"통과 {s['accepted']}건(예약 {s['scheduled']}건), 거부 {s['rejected']}건, 빠진 구간 {s['missed']}건"] + [f"   거부 {kst(x['ts'])}: {x['why']}" for x in s["rejects"][:3]]
-        return "\n".join(L + ["", f"사용한 모델: {', '.join(u['models']) or '확인된 기록 없음'}", f"누적 출력 {u['output']:,}토큰, 검색 {u['searches']}회, 분석 시간 {u['minutes']:.0f}분", "추가 청구: 구독 안에서 실행하므로 이 시스템이 만든 청구는 없습니다. 계정의 추가 사용량 결제가 꺼져 있는지는 여기서 확인할 수 없습니다."] + ([f"같은 양을 API로 썼다면 최대 약 ${u['api_usd']:.2f}(환산값, 실제 청구 아님)"] if u["api_usd"] is not None else []))
+             f"통과 {s['accepted']}건(예약 {s['scheduled']}건), 거부 {s['rejected']}건, 빠진 구간 {s['missed']}건, 절약 건너뜀 {s['skipped']}건"] + [f"   거부 {kst(x['ts'])}: {x['why']}" for x in s["rejects"][:3]]
+        return "\n".join(L + ["", f"사용한 모델: {', '.join(u['models']) or '확인된 기록 없음'}", f"누적 출력 {u['output']:,}토큰, 검색 {u['searches']}회, 분석 시간 {u['minutes']:.0f}분", *([f"최근 1회 입력 {u['recent'][0]['input']:,}, 출력 {u['recent'][0]['output']:,}토큰"] if u["recent"] else []), f"24시간 환산 사용량 ${u['day_usd']:.2f} / 상한 ${u['cap_usd']:.2f} (넘으면 자동으로 건너뜀)", "추가 청구: 구독 안에서 실행하므로 이 시스템이 만든 청구는 없습니다. 계정의 추가 사용량 결제가 꺼져 있는지는 여기서 확인할 수 없습니다."] + ([f"같은 양을 API로 썼다면 최대 약 ${u['api_usd']:.2f}(환산값, 실제 청구 아님)"] if u["api_usd"] is not None else []))
 
     def a_audit(self):
         R = self.h.reports()

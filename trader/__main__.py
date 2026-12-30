@@ -37,7 +37,7 @@ def records(hub, d):
         for t in ("ledger", "decisions", "orders", "strategy_versions"):
             lines(os.path.join(d, f"{k}-{e.st['version']}", t + ".jsonl"), e.s.q(f"SELECT * FROM {t} ORDER BY ts"))
     if hub.ai:
-        for t in ("reports", "execs", "outcomes", "lessons", "proposals", "missed"):
+        for t in ("reports", "execs", "outcomes", "lessons", "proposals", "missed", "skips"):
             lines(os.path.join(d, "I-claude", t + ".jsonl"), hub.ai.db.q(f"SELECT * FROM {t} ORDER BY 1"))
         for t in ("trades", "decisions", "strategy_versions"):
             lines(os.path.join(d, "I-claude", t + ".jsonl"), hub.ai.e.s.q(f"SELECT * FROM {t} ORDER BY ts"))
@@ -80,7 +80,7 @@ def main():
             write(os.path.join(os.path.dirname(a.out), "learn.json"), hub.learn())
             write(os.path.join(os.path.dirname(a.out), "heartbeat.json"), {"last_run": hub.db.one("SELECT MAX(ts) FROM runs"), "result": r})
             if hub.ai and hub.ai.e.s.meta("start"):
-                b, q = hub._safe("Claude 자료", hub.ai.brief), hub._safe("Claude 제안", hub.ai.queue)
+                b, q = hub._safe("Claude 자료", hub.ai.package), hub._safe("Claude 제안", hub.ai.queue)
                 if b:
                     write(os.path.join(os.path.dirname(a.out), "ai_brief.json"), b)
                 if q is not None:

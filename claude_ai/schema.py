@@ -3,7 +3,7 @@
 import json, math, re, time
 from urllib.parse import urlparse
 
-BAR, VERSION, PROMPT, STRATEGY = 14400, 1, "p1", "i1"
+BAR, VERSION, PROMPT, STRATEGY = 14400, 1, "p2", "i1"
 MAX_BYTES, MAX_LIFE, MAX_DRIFT = 60_000, 5400, .03
 ID = re.compile(r"^cl-\d{8}-\d{4}-[a-f0-9]{8}$")
 SECRET = re.compile(r"\b\d{8,10}:[A-Za-z0-9_-]{35}\b|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{30,}|sk-ant-[\w-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY")
@@ -11,6 +11,21 @@ PRIVATE = re.compile(r"[\w.+-]+@[\w-]+\.[a-z]{2,}|\b01[016789]-?\d{3,4}-?\d{4}\b
 TAGS = ("추격 매수", "너무 이른 매도", "너무 늦은 매도", "뉴스 과대평가", "뉴스 과소평가", "추세 무시", "위험 과소평가", "지나친 관망", "근거 부족", "판단이 맞음", "운이 좋았음", "기타")
 TEXT = {"market": 1200, "assessment": 1500, "cash_case": 600, "vs_algos": 600}
 LIST = {"bull": (1, 8), "bear": (1, 8), "conflicts": (0, 6), "analogs": (0, 5), "risks": (1, 6), "invalidation": (1, 6), "lessons_applied": (0, 6), "limits": (1, 8)}
+# p2: 짧은 보고서. 새 올리기 도구가 이 길이를 지키게 한다(엔진은 예전 길이도 받는다).
+SHORT = {"market": 450, "assessment": 600, "cash_case": 220, "vs_algos": 220}
+SHORT_LIST = {"bull": 4, "bear": 4, "conflicts": 3, "analogs": 2, "risks": 3, "invalidation": 3, "lessons_applied": 3, "limits": 3}
+
+
+def brevity(r):
+    e = [f"{k} {len(r.get(k) or '')}자(최대 {n})" for k, n in SHORT.items() if len(r.get(k) or "") > n]
+    e += [f"{k} {len(r.get(k) or [])}개(최대 {n})" for k, n in SHORT_LIST.items() if len(r.get(k) or []) > n]
+    e += [f"{k}의 항목이 180자를 넘음" for k in SHORT_LIST if any(len(str(x)) > 180 for x in r.get(k) or [])]
+    if len(r.get("news") or []) > 6:
+        e.append("news 최대 6개")
+    if e:
+        raise Bad("너무 김: " + ", ".join(e))
+
+
 # 전략 제안은 이미 있는 전략군의 숫자만 바꿀 수 있다. 코드는 받지 않는다. (최소, 최대, 정수 여부)
 COMMON = {"atr_k": (2, 10, 0), "target_vol": (.1, 1.0, 0), "hard_stop": (.03, .15, 0)}
 FAMILY = {"trend": {"fast": (10, 100, 1), "slow": (100, 600, 1)}, "momentum": {"look": (20, 200, 1), "hot": (60, 101, 0)}, "breakout": {"look": (10, 180, 1), "slow": (100, 600, 1), "volx": (.5, 3, 0)},
@@ -88,7 +103,8 @@ def check(raw, now, seen=lambda i: False, done=lambda c: False, price=None):
     t, x = num(r.get("created"), 1.7e9, 4e9, "작성 시각"), num(r.get("expires"), 1.7e9, 4e9, "만료 시각")
     s = num(r.get("started"), 1.7e9, 4e9, "시작 시각")
     c = num(r.get("cycle"), 1.7e9, 4e9, "판단 구간")
-    if c != int(c) or c % BAR or not c <= t < c + BAR:
+    ev = r.get("trigger") == "event"      # 급변 때의 추가 분석은 같은 4시간 구간에 하나 더 허용(구간 번호 +1초)
+    if c != int(c) or c % BAR != ev or not c <= t < c + BAR:
         raise Bad("작성 시각이 판단 구간과 맞지 않음")
     if t > now + 120:
         raise Bad("작성 시각이 미래")
@@ -102,9 +118,9 @@ def check(raw, now, seen=lambda i: False, done=lambda c: False, price=None):
     if price and abs(price / o["price"] - 1) > MAX_DRIFT:
         raise Bad(f"분석 뒤 가격이 {price / o['price'] - 1:+.1%} 움직여 판단이 낡음")
     o["trigger"] = r.get("trigger")
-    if o["trigger"] not in ("scheduled", "manual"):
+    if o["trigger"] not in ("scheduled", "manual", "event"):
         raise Bad("실행 방식이 없음")
-    if not 600 <= s - c <= 3000:      # 예약은 봉 마감 12분 뒤에 시작한다. 그 시간대(10~50분)가 아니면 스스로 예약이라 적었어도 직접 실행으로 기록
+    if not ev and not 600 <= s - c <= 3000:      # 예약은 봉 마감 12분 뒤에 시작한다. 그 시간대(10~50분)가 아니면 스스로 예약이라 적었어도 직접 실행으로 기록
         o["trigger"] = "manual"
     d = r.get("decision")
     if not isinstance(d, dict) or d.get("action") not in ("BUY", "SELL", "HOLD"):
@@ -149,7 +165,11 @@ def check(raw, now, seen=lambda i: False, done=lambda c: False, price=None):
             o["dropped"].append(str(e)[:200])      # 제안이 틀려도 판단 자체는 살린다
     u = r.get("usage") if isinstance(r.get("usage"), dict) else {}
     I = lambda k: int(num(u.get(k, 0) or 0, 0, 1e9, "사용량"))
-    o["usage"] = {**{k: I(k) for k in ("input", "output", "cache_write_5m", "cache_write_1h", "cache_read", "searches", "fetches", "turns")}, "models": [text(m, 60, "모델 이름") for m in (u.get("models") or [])[:5]]}
+    o["usage"] = {**{k: I(k) for k in ("input", "output", "cache_write_5m", "cache_write_1h", "cache_read", "searches", "fetches", "turns")}, "models": [text(m, 60, "모델 이름") for m in (u.get("models") or [])[:5]], "peak": I("peak"), "by": {text(m, 60, "모델 이름"): {k: int(num((v or {}).get(k, 0) or 0, 0, 1e9, "사용량")) for k in ("input", "output", "cache_write_5m", "cache_write_1h", "cache_read")} for m, v in list((u.get("by") or {}).items())[:5]}}
+    o["mode"] = r.get("mode") if r.get("mode") in ("full", "light") else "full"
+    z = r.get("state")
+    if isinstance(z, dict):
+        o["state"] = {"rsi14": num(z.get("rsi14"), 0, 100, "RSI"), "ann_vol": num(z.get("ann_vol"), 0, 20, "변동성"), "regime": text(z.get("regime"), 20, "국면")}
     return o
 
 
@@ -159,8 +179,12 @@ PRICE = {"claude-opus-5-6": (4, 20, 5, 8, .2), "claude-opus-5-5": (4, 20, 5, 8, 
 
 def cost(u):
     """같은 양을 API로 썼다면 들었을 달러. 여러 모델이 섞이면 가장 비싼 단가로 계산한 상한. 모르는 모델이면 None(0으로 꾸미지 않는다)."""
+    one = lambda x, p: (x["input"] * p[0] + x["output"] * p[1] + x["cache_write_5m"] * p[2] + x["cache_write_1h"] * p[3] + x["cache_read"] * p[4]) / 1e6
+    if u.get("by"):      # 모델별로 나눠 잰 기록은 정확히 계산
+        P = {m: next((v for k, v in PRICE.items() if m.startswith(k)), None) for m in u["by"]}
+        return None if None in P.values() else sum(one(x, P[m]) for m, x in u["by"].items()) + u["searches"] * .01
     p = [PRICE[k] for m in u["models"] for k in PRICE if m.startswith(k)]
     if len(p) != len(u["models"]) or not p or not u["output"]:
         return None
     p = max(p)
-    return (u["input"] * p[0] + u["output"] * p[1] + u["cache_write_5m"] * p[2] + u["cache_write_1h"] * p[3] + u["cache_read"] * p[4]) / 1e6 + u["searches"] * .01
+    return one(u, p) + u["searches"] * .01
