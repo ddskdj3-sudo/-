@@ -104,6 +104,8 @@ def check(raw, now, seen=lambda i: False, done=lambda c: False, price=None):
     o["trigger"] = r.get("trigger")
     if o["trigger"] not in ("scheduled", "manual"):
         raise Bad("실행 방식이 없음")
+    if not 600 <= s - c <= 3000:      # 예약은 봉 마감 12분 뒤에 시작한다. 그 시간대(10~50분)가 아니면 스스로 예약이라 적었어도 직접 실행으로 기록
+        o["trigger"] = "manual"
     d = r.get("decision")
     if not isinstance(d, dict) or d.get("action") not in ("BUY", "SELL", "HOLD"):
         raise Bad("판단은 BUY, SELL, HOLD 중 하나여야 함")
@@ -152,11 +154,11 @@ def check(raw, now, seen=lambda i: False, done=lambda c: False, price=None):
 
 
 # 2026-12-30 확인한 API 공개 가격(100만 토큰당 달러: 입력, 출력, 5분 캐시, 1시간 캐시, 캐시 읽기). 구독에는 청구되지 않는 '환산값' 계산용.
-PRICE = {"claude-opus-5-6": (4, 20, 5, 8, .2), "claude-opus-5-5": (4, 20, 5, 8, .2), "claude-sonnet-5-6": (2, 10, 2.5, 4, .1), "claude-sonnet-5-5": (2, 10, 2.5, 4, .1), "claude-fable-5-2": (8, 40, 10, 16, .2)}
+PRICE = {"claude-opus-5-6": (4, 20, 5, 8, .2), "claude-opus-5-5": (4, 20, 5, 8, .2), "claude-sonnet-5-6": (2, 10, 2.5, 4, .1), "claude-sonnet-5-5": (2, 10, 2.5, 4, .1), "claude-haiku-5-5": (.5, 2.5, .625, 1, .05), "claude-fable-5-2": (8, 40, 10, 16, .2)}
 
 
 def cost(u):
-    """같은 양을 API로 썼다면 들었을 달러. 모르는 모델이면 None(0으로 꾸미지 않는다)."""
+    """같은 양을 API로 썼다면 들었을 달러. 여러 모델이 섞이면 가장 비싼 단가로 계산한 상한. 모르는 모델이면 None(0으로 꾸미지 않는다)."""
     p = [PRICE[k] for m in u["models"] for k in PRICE if m.startswith(k)]
     if len(p) != len(u["models"]) or not p or not u["output"]:
         return None

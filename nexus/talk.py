@@ -506,7 +506,7 @@ class Talk:
         s, u = a.status(), a.usage()
         L = ["Claude 연결 상태", f"{DOT[s['state']]} {s['text']}", f"마지막 분석: {kst(s['last']) + ' (' + ago(self.h.now() - s['last']) + ')' if s['last'] else '없음'}", f"마지막 예약 분석: {kst(s['last_scheduled']) if s['last_scheduled'] else '확인된 적 없음'}", f"다음 예정: {kst(s['next']) if s['next'] else '정해지지 않음'}",
              f"통과 {s['accepted']}건(예약 {s['scheduled']}건), 거부 {s['rejected']}건, 빠진 구간 {s['missed']}건"] + [f"   거부 {kst(x['ts'])}: {x['why']}" for x in s["rejects"][:3]]
-        return "\n".join(L + ["", f"사용한 모델: {', '.join(u['models']) or '확인된 기록 없음'}", f"누적 출력 {u['output']:,}토큰, 검색 {u['searches']}회, 분석 시간 {u['minutes']:.0f}분", "추가 청구: 구독 안에서 실행하므로 이 시스템이 만든 청구는 없습니다. 계정의 추가 사용량 결제가 꺼져 있는지는 여기서 확인할 수 없습니다."] + ([f"같은 양을 API로 썼다면 약 ${u['api_usd']:.2f}(환산값, 실제 청구 아님)"] if u["api_usd"] is not None else []))
+        return "\n".join(L + ["", f"사용한 모델: {', '.join(u['models']) or '확인된 기록 없음'}", f"누적 출력 {u['output']:,}토큰, 검색 {u['searches']}회, 분석 시간 {u['minutes']:.0f}분", "추가 청구: 구독 안에서 실행하므로 이 시스템이 만든 청구는 없습니다. 계정의 추가 사용량 결제가 꺼져 있는지는 여기서 확인할 수 없습니다."] + ([f"같은 양을 API로 썼다면 최대 약 ${u['api_usd']:.2f}(환산값, 실제 청구 아님)"] if u["api_usd"] is not None else []))
 
     def a_audit(self):
         R = self.h.reports()

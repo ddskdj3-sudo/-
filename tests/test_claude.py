@@ -20,6 +20,12 @@ def rep(now, price, act="HOLD", **k):
     r.update(k); return r
 
 
+def test_trigger_is_judged_by_time():
+    """예약 실행 여부는 보고서의 주장보다 실제 시작 시각으로 정한다"""
+    c = 1798617600; f = lambda st: X.check(json.dumps(rep(c + st + 300, 9e7, started=c + st, brief_ts=c + st)).encode(), c + st + 310)["trigger"]
+    assert f(720) == "scheduled" and f(3555) == "manual" and f(60) == "manual"
+
+
 def desk(p, mp=None, bot=False):
     h, m = fhub(p, mp, bot=bot); s = tg(h, []) if bot else None
     h.run(); n = [0]
@@ -44,11 +50,11 @@ def test_full_cycle_buy_hold_sell(tmp_path, monkeypatch):
     a = rep(m.t, px(), "BUY"); send(a)
     p = e.position(); assert p and abs(summary(e.s)["cash"] - 250_000) < 2 and e.p["hard_stop"] == .05
     t = [x for _, x in s if x.startswith("[Claude 분석]")]; assert len(t) == 1
-    for w in ("세계 시장", "주요 뉴스", "https://a.example/1", "Claude의 평가", "BUY", "주요 근거", "위험과 불확실성", "과거 교훈", "Claude 계좌", "다음 분석", "claude-opus-5-6", "예약 실행", "매수 체결"): assert w in t[0], w
+    for w in ("세계 시장", "주요 뉴스", "https://a.example/1", "Claude의 평가", "BUY", "주요 근거", "위험과 불확실성", "과거 교훈", "Claude 계좌", "다음 분석", "claude-opus-5-6", "직접 실행", "매수 체결"): assert w in t[0], w
     h.run(); assert e.s.one("SELECT COUNT(*) FROM trades") == 1 and sum(x.startswith("[Claude 분석]") for _, x in s) == 1
     k = next(i for i, b in enumerate(BARS) if b[0] > m.t); closed = False
     for j in range(20):
-        m.t = BARS[k + j][0] + 30
+        m.t = BARS[k + j][0] + 1800
         if j == 2: send(rep(m.t, px(), "BUY")); assert e.s.one("SELECT COUNT(*) FROM trades WHERE side='BUY'") == 1      # 보유 중 추가 매수 금지
         elif j == 4 and e.position(): send(rep(m.t, px(), "SELL")); closed = True
         else: h.run()
