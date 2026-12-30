@@ -7,6 +7,7 @@ BAR, VERSION, PROMPT, STRATEGY = 14400, 1, "p1", "i1"
 MAX_BYTES, MAX_LIFE, MAX_DRIFT = 60_000, 5400, .03
 ID = re.compile(r"^cl-\d{8}-\d{4}-[a-f0-9]{8}$")
 SECRET = re.compile(r"\b\d{8,10}:[A-Za-z0-9_-]{35}\b|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{30,}|sk-ant-[\w-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY")
+PRIVATE = re.compile(r"[\w.+-]+@[\w-]+\.[a-z]{2,}|\b01[016789]-?\d{3,4}-?\d{4}\b|\b\d{6}-[1-4]\d{6}\b|(?<![\d.])\d{4}[ -]\d{4}[ -]\d{4}[ -]\d{4}(?!\d)|\bsession_[A-Za-z0-9]{16,}", re.I)     # 이메일, 휴대전화, 주민번호, 카드번호, 세션 주소
 TAGS = ("추격 매수", "너무 이른 매도", "너무 늦은 매도", "뉴스 과대평가", "뉴스 과소평가", "추세 무시", "위험 과소평가", "지나친 관망", "근거 부족", "판단이 맞음", "운이 좋았음", "기타")
 TEXT = {"market": 1200, "assessment": 1500, "cash_case": 600, "vs_algos": 600}
 LIST = {"bull": (1, 8), "bear": (1, 8), "conflicts": (0, 6), "analogs": (0, 5), "risks": (1, 6), "invalidation": (1, 6), "lessons_applied": (0, 6), "limits": (1, 8)}
@@ -75,6 +76,8 @@ def check(raw, now, seen=lambda i: False, done=lambda c: False, price=None):
         raise Bad("지원하지 않는 보고서 형식")
     if SECRET.search(raw if isinstance(raw, str) else raw.decode("utf-8", "replace")):
         raise Bad("비밀값으로 보이는 문자열이 있어 폐기")
+    if PRIVATE.search(json.dumps({k: v for k, v in r.items() if k != "news"}, ensure_ascii=False)) or any(PRIVATE.search(f"{y.get('title')} {y.get('source')} {y.get('note')}") for y in r.get("news") or [] if isinstance(y, dict)):
+        raise Bad("개인정보로 보이는 문자열(이메일·전화·카드번호 등)이 있어 폐기")
     if not isinstance(r.get("id"), str) or not ID.match(r["id"]):
         raise Bad("판단 번호 형식이 틀림")
     if seen(r["id"]):
@@ -144,7 +147,7 @@ def check(raw, now, seen=lambda i: False, done=lambda c: False, price=None):
             o["dropped"].append(str(e)[:200])      # 제안이 틀려도 판단 자체는 살린다
     u = r.get("usage") if isinstance(r.get("usage"), dict) else {}
     I = lambda k: int(num(u.get(k, 0) or 0, 0, 1e9, "사용량"))
-    o["usage"] = {**{k: I(k) for k in ("input", "output", "cache_write_5m", "cache_write_1h", "cache_read", "searches", "fetches", "turns")}, "models": [text(m, 60, "모델 이름") for m in (u.get("models") or [])[:5]], "session": text(u["session"], 80, "세션") if u.get("session") else None}
+    o["usage"] = {**{k: I(k) for k in ("input", "output", "cache_write_5m", "cache_write_1h", "cache_read", "searches", "fetches", "turns")}, "models": [text(m, 60, "모델 이름") for m in (u.get("models") or [])[:5]]}
     return o
 
 

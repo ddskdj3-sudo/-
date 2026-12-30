@@ -38,7 +38,7 @@ def usage(since, root=None):
     g = lambda k: sum((m["usage"].get(k) or 0) for m in M.values())
     h = sum(((m["usage"].get("cache_creation") or {}).get("ephemeral_1h_input_tokens") or 0) for m in M.values())
     return {"input": g("input_tokens"), "output": g("output_tokens"), "cache_read": g("cache_read_input_tokens"), "cache_write_1h": h, "cache_write_5m": max(0, g("cache_creation_input_tokens") - h), "searches": len(W["WebSearch"]), "fetches": len(W["WebFetch"]), "turns": len(M),
-            "models": sorted(x for x in S if x and x != "<synthetic>"), "session": (os.environ.get("CLAUDE_CODE_REMOTE_SESSION_ID") or os.environ.get("CLAUDE_CODE_SESSION_ID") or "")[:80] or None}
+            "models": sorted(x for x in S if x and x != "<synthetic>")}
 
 
 def build(d, b, trigger, started):
