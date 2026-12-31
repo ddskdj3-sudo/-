@@ -1,0 +1,126 @@
+{
+ "market": "비트코인은 68,725,000원으로 지난 분석보다 0.2% 올랐다. 4시간 종가가 68,630,000원, 68,700,000원으로 연속해 67,300,000원을 넘었고 돌파 때 거래량도 크게 늘었다. 다만 검색 결과 제목들은 이번 상승을 약 3억 5천만 달러의 숏 청산과 연결했다. 12월 30일 미국 현물 ETF는 약 5,315만 달러 순유입으로 돌아섰다.",
+ "assessment": "지난 판단의 첫 번째 무효화 조건(4시간봉 두 번 연속 67,300,000원 위 마감)이 충족돼 매수를 다시 검토했다. 가격 구조는 분명히 좋아졌으므로 상승 확률은 조금 올린다. 그러나 ETF 유입은 스스로 정한 기준인 1억 달러의 절반 수준이고, 상승의 동력이 새 매수보다 숏 청산일 가능성이 남아 있다. RSI 69에 5일 고점 69,380,000원이 가깝고 120일 평균보다 28.8% 낮은 약세 국면이라 지금 추격하면 손절 폭에 비해 기대 이익이 뚜렷하지 않다. 돌파는 인정하되 눌림을 버티는지 확인한 뒤 들어가는 편이 낫다고 판단한다.",
+ "bull": [
+  "4시간 종가가 두 번 연속 67,300,000원 위에서 마감했고 돌파 봉의 거래량이 평소의 4배를 넘었다.",
+  "12월 30일 미국 현물 ETF가 약 5,315만 달러 순유입으로 돌아섰다.",
+  "7일 동안 거래소에서 비트코인이 순유출됐고 공포·탐욕 지수는 19로 낙관이 과하지 않다."
+ ],
+ "bear": [
+  "상승이 약 3억 5천만 달러 숏 청산과 함께 나와 청산이 끝나면 매수세가 약해질 수 있다.",
+  "120일 평균 대비 -28.8%, 30일 -16.2%로 중기 추세는 아직 약세다.",
+  "미국 10년 금리 5.07%와 기준금리 상승이 위험자산에 부담이다."
+ ],
+ "conflicts": [
+  "단기 돌파와 거래량은 매수를, 중기 추세와 금리는 관망을 가리킨다.",
+  "ETF는 순유입으로 바뀌었지만 규모가 정해 둔 기준에 못 미친다."
+ ],
+ "analogs": [
+  "자료의 비슷한 과거 6건은 3일 뒤 3건 상승, 3건 하락으로 방향성이 뚜렷하지 않다."
+ ],
+ "cash_case": "현금은 숏 청산 뒤 되돌림과 연휴의 얇은 거래를 피하게 해 준다. 대신 돌파가 이어지면 상승을 놓치며, 이미 단순보유보다 5.5%포인트 뒤처져 있다.",
+ "vs_algos": "기술·고래·심리 분석가는 긍정이지만 따르지 않았다. 돌파는 인정하되 청산 주도 상승, 기준에 못 미친 ETF 유입, 약세인 중기 추세를 더 무겁게 봤다.",
+ "risks": [
+  "관망하는 동안 상승이 이어져 단순보유와의 격차가 커질 수 있다.",
+  "연휴의 얇은 거래로 가격이 위아래로 급하게 움직일 수 있다."
+ ],
+ "invalidation": [
+  "4시간봉이 5일 고점 69,380,000원 위에서 마감하면 관망이 틀렸다고 보고 매수를 다시 검토한다.",
+  "1월 3일까지 눌림에서 66,900,000원을 지키고 68,600,000원을 다시 넘으면 매수를 검토한다.",
+  "미국 현물 ETF 하루 순유입이 1억 달러를 넘으면 수급 판단을 고친다."
+ ],
+ "lessons_applied": [
+  "무효화 조건이 충족된 사실을 먼저 인정하고 매수를 다시 검토했으며 상승 확률을 올렸다."
+ ],
+ "limits": [
+  "가벼운 분석이라 검색 결과의 제목만 확인했고 본문은 열지 않았다.",
+  "숏 청산 규모와 ETF 수치는 원자료로 교차 확인하지 못했고 기사 발행 시각도 확인하지 못했다."
+ ],
+ "decision": {
+  "action": "HOLD",
+  "confidence": 0.55,
+  "summary": "현금을 유지한다. 4시간봉 연속 마감으로 돌파 조건은 충족됐지만 숏 청산 비중이 크고 ETF 유입이 기준의 절반이다. 69,380,000원 위 마감이나 눌림 지지를 확인하면 매수를 검토한다."
+ },
+ "predictions": [
+  {
+   "hours": 24,
+   "p_up": 0.49
+  },
+  {
+   "hours": 72,
+   "p_up": 0.51
+  }
+ ],
+ "news": [
+  {
+   "title": "US Spot Bitcoin ETFs Draw $53.15 Million in Net Inflows",
+   "source": "TokenPost",
+   "url": "https://www.tokenpost.com/news/investing/84592",
+   "published": null,
+   "note": "ETF 순유입 전환, 제목만 확인"
+  },
+  {
+   "title": "Bitcoin Spot ETFs See $53.2M Net Inflow on Dec 30, Fidelity's FBTC Leads with $56.7M",
+   "source": "KuCoin",
+   "url": "https://www.kucoin.com/news/flash/bitcoin-spot-etfs-see-53-2m-net-inflow-on-dec-30-fidelity-s-fbtc-leads-with-56-7m",
+   "published": null,
+   "note": "유입이 한 상품에 집중, 제목만 확인"
+  },
+  {
+   "title": "Bitcoin briefly tops $51K as $350M in shorts liquidated",
+   "source": "Cointelegraph",
+   "url": "https://cointelegraph.com/markets/bitcoin-briefly-tops-51k-as-350m-in-btc-shorts-liquidated",
+   "published": null,
+   "note": "숏 청산 동반 상승, 제목만 확인"
+  },
+  {
+   "title": "Short Squeeze Pushes Bitcoin Above $51,000 on New Year's Eve",
+   "source": "FX Leaders",
+   "url": "https://www.fxleaders.com/news/2026/12/31/short-squeeze-pushes-bitcoin-above-51000-on-new-years-eve/",
+   "published": null,
+   "note": "상승 원인을 숏 스퀴즈로 설명, 제목만 확인"
+  }
+ ],
+ "reviews": [],
+ "hypotheses": [],
+ "mode": "light",
+ "state": {
+  "rsi14": 68.65,
+  "ann_vol": 0.57,
+  "regime": "약세"
+ },
+ "schema": 1,
+ "id": "cl-20261231-1700-9e285100",
+ "strategy_version": "i1",
+ "prompt_version": "p2",
+ "created": 1798704790,
+ "expires": 1798710190,
+ "started": 1798704764,
+ "cycle": 1798704000,
+ "brief_ts": 1798704174,
+ "price": 68725000.0,
+ "trigger": "scheduled",
+ "usage": {
+  "by": {
+   "claude-opus-5-6": {
+    "input": 4,
+    "output": 3164,
+    "cache_read": 156092,
+    "cache_write_1h": 6061,
+    "cache_write_5m": 0
+   }
+  },
+  "peak": 82041,
+  "input": 4,
+  "output": 3164,
+  "cache_read": 156092,
+  "cache_write_1h": 6061,
+  "cache_write_5m": 0,
+  "searches": 2,
+  "fetches": 0,
+  "turns": 2,
+  "models": [
+   "claude-opus-5-6"
+  ]
+ }
+}
