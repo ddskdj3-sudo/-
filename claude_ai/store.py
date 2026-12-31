@@ -9,8 +9,9 @@ CREATE TABLE IF NOT EXISTS lessons(n INTEGER PRIMARY KEY, ts REAL, report TEXT, 
 CREATE TABLE IF NOT EXISTS proposals(id TEXT PRIMARY KEY, ts REAL, report TEXT, spec TEXT UNIQUE, title TEXT, why TEXT);
 CREATE TABLE IF NOT EXISTS missed(cycle INTEGER PRIMARY KEY, ts REAL);
 CREATE TABLE IF NOT EXISTS skips(cycle INTEGER PRIMARY KEY, ts REAL, why TEXT);
+CREATE TABLE IF NOT EXISTS evals(id TEXT, hours INTEGER, ts REAL, body TEXT, PRIMARY KEY(id,hours));
 """
-TABLES = ("reports", "execs", "outcomes", "lessons", "proposals", "missed", "skips")
+TABLES = ("reports", "execs", "outcomes", "lessons", "proposals", "missed", "skips", "evals")
 
 
 class AIStore:

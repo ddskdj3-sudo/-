@@ -3,6 +3,7 @@ import json, time
 from trader import config as C, strategy as S
 from trader.stats import summary
 from safety import STATE
+from claude_ai import judge, schema as CX
 from . import families as FM, league, memory as MEM
 from .agents import INFO, ORDER, important
 
@@ -451,7 +452,10 @@ class Talk:
             L.append(f"비중 {d['size_pct']:g}%, 손절 -{d['stop_pct']:g}%")
         L += ["", "■ 불확실성", f"확신도 {d['confidence']:.0%}, 오를 확률 24시간 {up[24]:.0%}, 72시간 {up[72]:.0%}", "", "■ 세계 시장", cut(b["market"], 350), "", "■ Claude의 평가", cut(b["assessment"], 350)]
         L += ["", "■ 상승 근거"] + [f"• {cut(y, 130)}" for y in b["bull"][:2]] + ["", "■ 하락 근거"] + [f"• {cut(y, 130)}" for y in b["bear"][:2]]
-        L += ["", "■ 주요 뉴스"] + ([f"• {cut(y['title'], 80)} ({y['source']})\n{y['url']}" for y in b["news"][:3]] or ["없음"])
+        L += ["", "■ 주요 뉴스"] + ([f"• {cut(y['title'], 80)} ({y['source']}{', ' + kst(y['published']) if y['published'] else ''}{'' if 'topic' not in y else ', 본문 확인' if y['read'] else ', 제목만'})\n{y['url']}" for y in sorted(b["news"], key=lambda y: not y.get("key"))[:3]] or ["없음"])
+        V = CX.verified(b["news"])
+        if V:
+            L.append("뉴스 확인: " + ", ".join(f"{cut(v['topic'], 24)} {v['level']}({v['sources']}곳)" for v in V[:3]))
         L += ["", "■ 위험", f"• {cut(b['risks'][0], 130)}", f"• 틀렸다고 볼 조건: {cut(b['invalidation'][0], 130)}", "", "■ 적용한 과거 교훈"] + ([f"• {cut(y, 130)}" for y in b["lessons_applied"][:2]] or ["이번 분석에 적용한 과거 교훈 없음"])
         return "\n".join(L + ["", f"■ Claude 계좌 {won(m['value'])}", f"누적 {pc(m['ret'])}, 단순보유 {pc(m['hold_ret'])}, 낙폭 {m['mdd']:.1%}", f"다음 분석 {kst(s['next'])} 예정" if s["next"] else "다음 분석: 예약 확인 전", f"모델 {', '.join(b['usage']['models']) or '확인 불가'} · {i[-8:]}", "모의투자이며 투자 조언이 아닙니다."])
 
@@ -497,7 +501,7 @@ class Talk:
         for p in a.export()["proposals"][:6]:
             x = p["result"]
             L.append(f"• {p['id']} {p['title']}: " + (f"{x['verdict']} (표본 밖 {x['m']['ret']:+.0%}, 샤프 {x['m']['sharpe']:.2f}, 낙폭 {x['m']['mdd']:.0%})" + (f"\n   미달: {x['reasons'][0]}" if x["reasons"] else "") + (f"\n   전진 시험 {p['forward']['days']}일 {p['forward']['ret']:+.2%}" if p["forward"] else "") if x else "시험 대기(하루 1개)"))
-        return "\n".join(L + ([] if len(L) > 3 else ["아직 제안한 가설이 없습니다."]) + ["", "예측 성적"] + self._brier())
+        return "\n".join(L + ([] if len(L) > 3 else ["아직 제안한 가설이 없습니다."]) + ["", "예측 성적"] + self._brier() + ["", "판단 평가"] + (judge.lines(a, a.h.client.ticker()["price"]) or ["아직 없습니다."]))
 
     def a_aicompare(self):
         a, r, e = self._ai()
@@ -549,7 +553,7 @@ class Talk:
         bad = [f"{k}: {'; '.join(c['why'] or c['warn'])}" for k, c in h.cards.items() if c["why"] or c["warn"]]
         if h.ai and h.ai.e.s.meta("start"):
             m, s = summary(h.ai.e.s), h.ai.status(); r = h.ai.db.last()
-            L += ["", "■ Claude 자율 투자(I)", f"{won(m['value'])}, 오늘 {pc(m['day_pnl'] / m['day_base'])}, 누적 {pc(m['ret'])}", f"상태: {s['text']}, 분석 {s['accepted']}건, 빠진 구간 {s['missed']}건"] + ([f"최근 판단: {r['body']['decision']['action']}, {kst(r['body']['created'])}"] if r else [])
+            L += ["", "■ Claude 자율 투자(I)", f"{won(m['value'])}, 오늘 {pc(m['day_pnl'] / m['day_base'])}, 누적 {pc(m['ret'])}", f"상태: {s['text']}, 분석 {s['accepted']}건, 빠진 구간 {s['missed']}건"] + ([f"최근 판단: {r['body']['decision']['action']}, {kst(r['body']['created'])}"] if r else []) + judge.lines(h.ai, h.client.ticker()["price"])
         L += ["", "■ 안전", f"상태: {STATE[h.safety.state()]}, 24시간 차단 {len(h.safety.rows('kind IN(?,?) AND ts>?', 'block', 'violation', now - 86400))}건"] + (bad or ["주의·중지 한도에 걸린 계좌가 없습니다."])
         nw = h.db.q("SELECT * FROM news WHERE ts>? ORDER BY ts DESC", now - 86400)
         near = [r for r in nw if set(r["cats"].split("|")) & {"비트코인", "ETF", "규제", "거래소 사고", "기관 수요", "금리·연준"}]

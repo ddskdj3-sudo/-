@@ -3,7 +3,7 @@ import json, math, os, time
 from trader import config as C, strategy as S
 from trader.stats import summary
 from trader.store import Store
-from . import compact, inbox, schema as X
+from . import compact, inbox, judge, schema as X
 from .engine import ClaudeEngine
 from .store import AIStore
 
@@ -77,6 +77,7 @@ class Desk:
                 if k:
                     ret = k[0]["c"] / r["price"] - 1
                     self.db.db.execute("INSERT INTO outcomes VALUES(?,?,?,?,?,?,?)", (r["id"], p["hours"], k[0]["ts"] + BAR, k[0]["c"], ret, p["p_up"], (p["p_up"] - (ret > 0)) ** 2))
+        judge.settle(self)
         # 예약 실행이 시작된 뒤 보고서가 오지 않은 구간
         first = self.db.one("SELECT MIN(cycle) FROM reports WHERE trigger='scheduled' AND status='accepted'")
         c = int(now // BAR) * BAR - BAR
@@ -201,6 +202,11 @@ class Desk:
                 "research": {"experiments": [{"id": x["hyp"], "title": x["title"], "verdict": x["verdict"], "reasons": x["reasons"][:2], "sharpe": x["m"]["sharpe"], "ret": x["m"]["ret"], "mdd": x["m"]["mdd"]} for x in E], "my_proposals": [{"id": r["id"], "title": r["title"], "spec": json.loads(r["spec"]), "result": next((x["verdict"] for x in E if x["hyp"] == r["id"]), "대기")} for r in q.q("SELECT * FROM proposals ORDER BY ts DESC LIMIT 20")],
                              "agent_scores": {k: {hz: {z: v["horizons"][hz].get(z) for z in ("diff", "ci", "verdict")} for hz in v["horizons"]} for k, v in ((h.research or {}).get("agents") or {}).items()}, "families": {k: {**X.COMMON, **v} for k, v in X.FAMILY.items()}}, "review_tags": X.TAGS}
 
+    def news_check(self):
+        """p3부터의 뉴스 확인 비율. 열람 기록이 있는 보고서만 센다."""
+        V = [v for r in self.db.q("SELECT body FROM reports WHERE status='accepted'") for v in X.verified(json.loads(r["body"])["news"])]
+        n = len(V); return {"topics": n, "full": sum(v["level"] == "확인" for v in V), "read": sum(v["read"] for v in V), "cross": sum(v["sources"] > 1 for v in V)}
+
     def queue(self):
         """연구 작업이 읽을 제안 목록."""
         return [{"id": r["id"], "title": r["title"], "why": r["why"], **json.loads(r["spec"])} for r in self.db.q("SELECT * FROM proposals ORDER BY id")]
@@ -213,5 +219,5 @@ class Desk:
             R.append({**o, "body": {k: b[k] for k in b if k not in ("decision", "predictions")}} if len(R) < 8 else o)
         E = {x["hyp"]: x for x in (self.h.research or {}).get("experiments", [])}
         fw = {x["hyp"]: x for x in (self.h.research or {}).get("forward", [])}
-        return {"status": self.status(), "usage": self.usage(), "score": q.score(), "calibration": q.calibration(), "reports": R, "lessons": [dict(r) for r in q.q("SELECT * FROM lessons ORDER BY n DESC LIMIT 60")], "tags": {r["tag"]: r["n"] for r in q.q("SELECT tag,COUNT(*) n FROM lessons GROUP BY tag ORDER BY n DESC")},
+        return {"status": self.status(), "usage": self.usage(), "score": q.score(), "calibration": q.calibration(), "judge": judge.summary(self, self.h.client.ticker()["price"]), "news_check": self.news_check(), "reports": R, "lessons": [dict(r) for r in q.q("SELECT * FROM lessons ORDER BY n DESC LIMIT 60")], "tags": {r["tag"]: r["n"] for r in q.q("SELECT tag,COUNT(*) n FROM lessons GROUP BY tag ORDER BY n DESC")},
                 "proposals": [{"id": r["id"], "ts": r["ts"], "title": r["title"], "why": r["why"], "spec": json.loads(r["spec"]), "result": {"verdict": E[r["id"]]["verdict"], "reasons": E[r["id"]]["reasons"], "m": {k: E[r["id"]]["m"][k] for k in ("ret", "sharpe", "mdd", "trades", "hold_ret")}} if r["id"] in E else None, "forward": fw.get(r["id"])} for r in q.q("SELECT * FROM proposals ORDER BY ts DESC LIMIT 40")]}

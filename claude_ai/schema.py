@@ -3,7 +3,7 @@
 import json, math, re, time
 from urllib.parse import urlparse
 
-BAR, VERSION, PROMPT, STRATEGY = 14400, 1, "p2", "i1"
+BAR, VERSION, PROMPT, STRATEGY = 14400, 1, "p3", "i1"
 MAX_BYTES, MAX_LIFE, MAX_DRIFT = 60_000, 5400, .03
 ID = re.compile(r"^cl-\d{8}-\d{4}-[a-f0-9]{8}$")
 SECRET = re.compile(r"\b\d{8,10}:[A-Za-z0-9_-]{35}\b|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{30,}|sk-ant-[\w-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY")
@@ -20,10 +20,26 @@ def brevity(r):
     e = [f"{k} {len(r.get(k) or '')}자(최대 {n})" for k, n in SHORT.items() if len(r.get(k) or "") > n]
     e += [f"{k} {len(r.get(k) or [])}개(최대 {n})" for k, n in SHORT_LIST.items() if len(r.get(k) or []) > n]
     e += [f"{k}의 항목이 180자를 넘음" for k in SHORT_LIST if any(len(str(x)) > 180 for x in r.get(k) or [])]
-    if len(r.get("news") or []) > 6:
-        e.append("news 최대 6개")
+    if len(r.get("news") or []) > 8:
+        e.append("news 최대 8개")
+    if any(not isinstance(y, dict) or not isinstance(y.get("key"), bool) or not str(y.get("topic") or "").strip() for y in r.get("news") or []):
+        raise Bad("news마다 topic(무슨 일인지 짧은 이름)과 key(판단에 영향을 주면 true)가 필요함")
     if e:
         raise Bad("너무 김: " + ", ".join(e))
+
+
+def verified(news):
+    """판단에 영향을 준 뉴스를 사건별로 묶어 얼마나 확인했는지 센다. read는 올리기 도구가 실제 열람 기록에서 적은 값이다.
+    확인: 서로 다른 사이트 2곳 이상 + 본문을 연 곳 1곳 이상 + 발행 시각 있음. 같은 원문을 옮긴 기사인지는 구분하지 못한다."""
+    T = {}
+    for y in news:
+        if y.get("key"):
+            T.setdefault(y["topic"], []).append(y)
+    o = []
+    for k, v in T.items():
+        n, rd, at = len({(urlparse(y["url"]).hostname or "").removeprefix("www.") for y in v}), any(y.get("read") for y in v), any(y["published"] for y in v if y.get("read"))
+        o.append({"topic": k, "sources": n, "read": rd, "time": at, "level": "확인" if n >= 2 and rd and at else "일부 확인" if rd else "제목만"})
+    return o
 
 
 # 전략 제안은 이미 있는 전략군의 숫자만 바꿀 수 있다. 코드는 받지 않는다. (최소, 최대, 정수 여부)
@@ -148,7 +164,8 @@ def check(raw, now, seen=lambda i: False, done=lambda c: False, price=None):
         p = y.get("published")
         if p is not None and num(p, 1e9, 4e9, "뉴스 시각") > t + 3600:
             raise Bad("뉴스 시각이 미래")
-        o["news"].append({"title": text(y.get("title"), 200, "뉴스 제목"), "source": text(y.get("source"), 60, "뉴스 출처"), "url": y["url"], "published": p, "note": text(y.get("note", "-"), 300, "뉴스 메모")})
+        o["news"].append({"title": text(y.get("title"), 200, "뉴스 제목"), "source": text(y.get("source"), 60, "뉴스 출처"), "url": y["url"], "published": p, "note": text(y.get("note", "-"), 300, "뉴스 메모"),
+                          **({"topic": text(y["topic"], 60, "뉴스 주제"), "key": y.get("key") is True, "read": y.get("read") if isinstance(y.get("read"), bool) else None} if y.get("topic") else {})})
     fresh = {urlparse(y["url"]).hostname for y in o["news"] if y["published"] and t - y["published"] < 3 * 86400}
     if o["decision"]["action"] == "BUY" and len(fresh) < 2:
         raise Bad("매수에는 3일 안에 발행된 서로 다른 출처가 2곳 이상 필요함")

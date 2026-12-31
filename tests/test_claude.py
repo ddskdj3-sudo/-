@@ -16,7 +16,7 @@ def rep(now, price, act="HOLD", **k):
     if act == "BUY": d.update(size_pct=50, stop_pct=5)
     r = {"schema": 1, "id": "cl-20260101-0100-" + os.urandom(4).hex(), "strategy_version": "i1", "prompt_version": "p1", "started": now - 600, "created": now, "expires": now + 5400, "cycle": c, "brief_ts": now - 300, "price": price, "trigger": "scheduled", "decision": d,
          "market": "시험용 세계 시장 요약입니다.", "assessment": "시험용 평가 문장입니다.", "cash_case": "현금이 낫다는 시험 문장", "vs_algos": "알고리즘과 비교한 시험 문장", "bull": ["상승 근거"], "bear": ["하락 근거"], "conflicts": [], "analogs": [], "risks": ["위험"], "invalidation": ["가격이 무너지면"], "lessons_applied": [], "limits": ["시험"],
-         "predictions": [{"hours": 24, "p_up": .55}, {"hours": 72, "p_up": .4}], "news": [{"title": "기사 A", "source": "가", "url": "https://a.example/1", "published": now - 3600, "note": "x"}, {"title": "기사 B", "source": "나", "url": "https://b.example/2", "published": now - 7200, "note": "y"}], "reviews": [], "hypotheses": [], "usage": {"output": 1000, "input": 10, "models": ["claude-opus-5-6"]}}
+         "predictions": [{"hours": 24, "p_up": .55}, {"hours": 72, "p_up": .4}], "news": [{"title": "기사 A", "source": "가", "url": "https://a.example/1", "published": now - 3600, "note": "x", "topic": "가격", "key": True}, {"title": "기사 B", "source": "나", "url": "https://b.example/2", "published": now - 7200, "note": "y", "topic": "가격", "key": True}], "reviews": [], "hypotheses": [], "usage": {"output": 1000, "input": 10, "models": ["claude-opus-5-6"]}}
     r.update(k); return r
 
 
@@ -187,3 +187,42 @@ def test_late_alert_once(tmp_path, monkeypatch):
     from claude_ai import desk as DK
     h, m, send, s = desk(tmp_path, monkeypatch, True); c = int(m.t // 14400) * 14400; monkeypatch.setattr(DK, "START", c)
     m.t = c + 720 + 5401; h.run(); m.t += 600; h.run(); L = [x for _, x in s if "정기 분석이 오지 않았습니다" in x]; assert len(L) == 1
+
+
+def test_judges_cash_and_disagreement(tmp_path):
+    """현금 판단의 놓친 상승·피한 하락과 에이전트와 의견이 달랐던 결과를 실제 가격으로 기록한다"""
+    from claude_ai import judge as J
+    h, m, send, _ = desk(tmp_path); k = next(i for i, b in enumerate(BARS) if b[0] > m.t)
+    for j in range(26):
+        m.t = BARS[k + j][0] + 1800
+        send(rep(m.t, m.ticker()["price"], "BUY" if j == 18 else "HOLD"))
+    E = h.ai.db.q("SELECT * FROM evals"); O = h.ai.db.q("SELECT * FROM outcomes"); assert len(E) == len(O) > 20
+    ret = {(o["id"], o["hours"]): o["ret"] for o in O}; seen = set()
+    for e in E:
+        b = json.loads(e["body"]); up = ret[e["id"], e["hours"]] > J.COST; assert b["right"] == (b["held"] == up); seen.add(b["held"])
+        for a in b["agents"].values(): assert a["right"] is None if not a["view"] else a["right"] == ((a["view"] > 0) == up)
+    assert seen == {True, False} and any(json.loads(e["body"])["agents"] for e in E)
+    p = J.path(h.ai); R = h.ai.db.q("SELECT price FROM reports ORDER BY ts"); assert p["net"] == pytest.approx(R[18]["price"] / R[0]["price"] - 1) and (1 + p["missed"]) * (1 - p["avoided"]) == pytest.approx(1 + p["net"])
+    s = J.summary(h.ai)["hours"]["24"]; assert s["cash_right"] + s["missed_n"] == s["cash"] and "판단 평가" in h.ai.package()["text"] and "놓친 상승" in h.talk.a_ailearning() and "놓친 상승" in h.talk.daily("2026-01-01")
+    with pytest.raises(sqlite3.IntegrityError, match="append-only"): h.ai.db.db.execute("UPDATE evals SET body='x'")
+
+
+def test_news_verification_uses_real_record(tmp_path):
+    """본문 확인 여부는 보고서의 주장이 아니라 실제로 열린 페이지 기록으로 정한다"""
+    p = tmp_path / "s.jsonl"; L = lambda i, u: {"type": "assistant", "message": {"id": i, "content": [{"type": "tool_use", "id": i, "name": "WebFetch", "input": {"url": u}}]}}
+    Rz = lambda i, e, c: {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": i, "is_error": e, "content": "x"}]}, "toolUseResult": {"code": c}}
+    p.write_text("\n".join(json.dumps(x) for x in (L("1", "https://www.a.example/1/?utm=1"), Rz("1", False, 200), L("2", "https://b.example/2"), Rz("2", True, 403), L("3", "https://c.example/3"), Rz("3", False, 404))))
+    assert PB.opened(0, str(tmp_path)) == {"a.example/1"}
+    p.write_text(json.dumps(L("1", "https://a.example/1"))); assert PB.opened(0, str(tmp_path)) is None
+    n = lambda u, r, t=1, k=True, tp="금리": {"url": u, "read": r, "published": t, "key": k, "topic": tp}
+    f = lambda *a: [v["level"] for v in X.verified(a)]
+    assert f(n("https://a.example/1", True), n("https://b.example/2", False)) == ["확인"] and f(n("https://a.example/1", True), n("https://www.a.example/9", True)) == ["일부 확인"] and f(n("https://a.example/1", True, None), n("https://b.example/2", False, 1)) == ["일부 확인"] and f(n("https://a.example/1", False), n("https://b.example/2", False)) == ["제목만"] and f(n("https://a.example/1", True, 1, False)) == []
+    r = rep(time.time(), 9e7); del r["news"][0]["topic"]
+    with pytest.raises(X.Bad, match="topic"): X.brevity(r)
+
+
+def test_known_news_is_not_repeated():
+    from claude_ai import compact as CP
+    N = lambda ts, t: dict(ts=ts, title=t, cats="ETF", source="s", also="", official=0)
+    f = lambda new, old: [(x["title"], x["again"]) for x in CP.news([N(100, new), N(10, old)], 50)[0]]
+    a = "Bitcoin ETFs draw $53 million net inflows"; assert f(a, a) == [] and f("Bitcoin ETFs draw $449 million net inflows", a)[0][1] is True and f("SEC approves new custody rule", a)[0][1] is False

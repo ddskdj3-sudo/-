@@ -37,7 +37,7 @@ def records(hub, d):
         for t in ("ledger", "decisions", "orders", "strategy_versions"):
             lines(os.path.join(d, f"{k}-{e.st['version']}", t + ".jsonl"), e.s.q(f"SELECT * FROM {t} ORDER BY ts"))
     if hub.ai:
-        for t in ("reports", "execs", "outcomes", "lessons", "proposals", "missed", "skips"):
+        for t in ("reports", "execs", "outcomes", "lessons", "proposals", "missed", "skips", "evals"):
             lines(os.path.join(d, "I-claude", t + ".jsonl"), hub.ai.db.q(f"SELECT * FROM {t} ORDER BY 1"))
         for t in ("trades", "decisions", "strategy_versions"):
             lines(os.path.join(d, "I-claude", t + ".jsonl"), hub.ai.e.s.q(f"SELECT * FROM {t} ORDER BY ts"))
