@@ -1,0 +1,128 @@
+{
+ "market": "비트코인은 6,870만 원 부근에서 밀려 6,690만 원 안팎이다. 12월 31일 미국 증시는 장 초반 S&P 500이 0.4% 내렸고, 이란 군사 옵션 논의 보도로 브렌트유가 5.9% 올라 89.27달러, 10년물 금리는 5.14%로 올랐다.",
+ "assessment": "지난 조건을 먼저 확인했다. 6,938만 원 위 4시간 마감은 없었고, 눌림에서 지켜야 할 6,690만 원은 4시간 종가 6,679만 원으로 소폭 깨졌으며, ETF 순유입도 5,320만 달러로 1억 달러에 못 미쳤다. 매수 재검토 조건은 하나도 충족되지 않았다. 거래소 순유출과 극단적 공포는 우호적이지만, 유가와 금리가 함께 오르는 환경은 위험자산에 불리하다. 돌파가 유지되지 못했고 큰 흐름도 약세라 비용 0.22%를 내고 살 근거가 부족하다. 다만 EMA20 부근이라 하락 쪽 확신도 크지 않다.",
+ "bull": [
+  "7일간 거래소에서 53,327 BTC가 순유출됐고 7일 수익률은 +5.8%다.",
+  "공포·탐욕 지수 19로 비관이 이미 상당히 반영됐을 수 있다.",
+  "가격이 EMA20과 EMA50 위에 있고 MACD 히스토그램이 양수다."
+ ],
+ "bear": [
+  "10년물 금리가 5.06%에서 5.14%로, 브렌트유가 5.9% 올라 물가와 긴축 부담이 커졌다.",
+  "6,938만 원 고점을 넘지 못하고 4시간 종가가 6,679만 원으로 밀렸다.",
+  "120일 평균보다 28.8% 낮은 약세 국면이고 활성 주소가 8년 만에 최저라는 보도 제목이 있다(본문 미확인)."
+ ],
+ "conflicts": [
+  "거래소 순유출은 매집을 시사하지만 ETF 순유입은 5,320만 달러로 약하고, 블랙록 IBIT에서는 870만 달러가 빠졌다."
+ ],
+ "analogs": [
+  "비슷한 과거 6건의 3일 뒤는 상승 3건, 하락 3건으로 방향 우위가 없다."
+ ],
+ "cash_case": "현금은 이번 2.4% 하락을 피했지만 그 전의 상승은 놓쳤다. 단순보유보다 뒤처져 있으나 한두 번의 결과로 기준을 낮추지 않는다.",
+ "vs_algos": "기술·고래·심리 에이전트는 긍정이지만 나는 관망한다. 돌파 실패와 유가·금리 동반 상승을 더 무겁게 봤다.",
+ "risks": [
+  "이란 관련 군사 행동이 현실화하면 유가 급등과 함께 급락할 수 있다.",
+  "긴장이 풀리거나 숏 청산이 다시 나오면 상승을 놓칠 수 있다.",
+  "연초 휴장으로 거래가 얇아 가격이 크게 흔들릴 수 있다."
+ ],
+ "invalidation": [
+  "4시간봉이 69,380,000원 위에서 마감하면 관망이 틀렸다고 보고 매수를 다시 검토한다.",
+  "1월 4일까지 65,700,000원을 지키고 68,600,000원 위에서 4시간 마감하면 매수를 검토한다.",
+  "미국 현물 ETF 하루 순유입이 1억 달러를 넘으면 수급 판단을 고친다."
+ ],
+ "lessons_applied": [
+  "미리 정한 조건의 충족 여부를 먼저 확인했다.",
+  "숏 청산이 이끈 상승은 종가로 유지되는지 확인한 뒤 따라간다."
+ ],
+ "limits": [
+  "CNBC와 InvestingLive 원문이 열리지 않아 연준 의사록, 실업수당 청구, 12월 31일 급등 원인을 확인하지 못했다.",
+  "ETF 수치는 Farside를 인용한 2차 보도이며 대상일은 '어제'라는 표현으로 12월 30일로 추정했다.",
+  "증시·금리·유가는 장 초반 수치이고 출처가 1곳이다. 마감 수치는 확인하지 못했다."
+ ],
+ "decision": {
+  "action": "HOLD",
+  "confidence": 0.58,
+  "summary": "현금을 유지한다. 돌파가 유지되지 못했고 유가와 금리가 함께 올랐으며 ETF 유입도 약하다. 매수 재검토 조건은 하나도 충족되지 않았다."
+ },
+ "predictions": [
+  {
+   "hours": 24,
+   "p_up": 0.48
+  },
+  {
+   "hours": 72,
+   "p_up": 0.48
+  }
+ ],
+ "news": [
+  {
+   "title": "Markets dip, oil prices soar and U.S. Treasury yields rise to close out a turbulent 2026",
+   "source": "BNN Bloomberg (AP)",
+   "url": "https://www.bnnbloomberg.ca/business/2026/12/31/markets-dip-oil-prices-soar-and-us-treasury-yields-rise-to-close-out-a-turbulent-2026/",
+   "published": 1798723740,
+   "topic": "12월 31일 증시·금리·유가",
+   "key": true,
+   "note": "본문 확인. S&P 500 -0.4%, 10년물 5.14%, 브렌트유 +5.9%. 장 초반 수치",
+   "read": true
+  },
+  {
+   "title": "US Bitcoin and Ethereum Spot ETFs See Net Inflows on December 31",
+   "source": "KuCoin News (BlockBeats·Farside 인용)",
+   "url": "https://www.kucoin.com/news/flash/us-bitcoin-and-ethereum-spot-etfs-see-net-inflows-on-december-31",
+   "published": null,
+   "topic": "12월 30일 ETF 자금",
+   "key": true,
+   "note": "본문 확인. 순유입 5,320만 달러, FBTC +5,670만, IBIT -870만. 시간대 표시 없음",
+   "read": true
+  }
+ ],
+ "reviews": [],
+ "hypotheses": [],
+ "mode": "full",
+ "state": {
+  "rsi14": 53.37,
+  "ann_vol": 0.586,
+  "regime": "약세"
+ },
+ "schema": 1,
+ "id": "cl-20270101-0100-cb4e75b9",
+ "strategy_version": "i1",
+ "prompt_version": "p3",
+ "created": 1798733615,
+ "expires": 1798739015,
+ "started": 1798733572,
+ "cycle": 1798732800,
+ "brief_ts": 1798732970,
+ "price": 66898000.0,
+ "trigger": "scheduled",
+ "usage": {
+  "by": {
+   "claude-opus-5-6": {
+    "input": 8,
+    "output": 3362,
+    "cache_read": 243186,
+    "cache_write_1h": 12184,
+    "cache_write_5m": 0
+   },
+   "claude-haiku-5-5": {
+    "input": 4,
+    "output": 3353,
+    "cache_read": 4663,
+    "cache_write_1h": 0,
+    "cache_write_5m": 20879
+   }
+  },
+  "peak": 88238,
+  "input": 12,
+  "output": 6715,
+  "cache_read": 247849,
+  "cache_write_1h": 12184,
+  "cache_write_5m": 20879,
+  "searches": 4,
+  "fetches": 4,
+  "turns": 5,
+  "models": [
+   "claude-haiku-5-5",
+   "claude-opus-5-6"
+  ]
+ }
+}
