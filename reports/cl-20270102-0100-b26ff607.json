@@ -1,0 +1,139 @@
+{
+ "market": "비트코인은 66,208,000원으로 지난 분석보다 1.0% 내렸다. 양자내성 업그레이드 기대로 오른 폭을 되돌린 뒤 좁은 범위에 머문다. 12월 31일 미국 현물 ETF는 SoSoValue 기준 3,234만 달러 순유출이었다. 시장은 1월 26~27일 연준 회의의 추가 인상을 약 80%로 봤다(12월 23일 보도). 1월 5일 ISM 제조업, 8일 고용 발표가 이어진다.",
+ "assessment": "지난 판단이 틀렸다고 볼 조건은 모두 충족되지 않았다. 4시간봉은 68,600,000원 위에서 마감하지 못했고, ETF는 이틀 연속 1억 달러 유입은커녕 연말에 소폭 유출로 집계됐다. 상승 쪽에는 거래소 순유출과 극단적 공포가 있지만, 공포 뒤 반등 매수는 자체 검증에서 기각됐다. 하락 쪽은 중기 약세, 추가 인상 기대, 약한 ETF 수급이다. 인상 기대와 연간 ETF 유출은 이미 상당 부분 알려진 재료라 새 급락 근거로도 강하지 않다. 방향 우위가 비용 0.22%와 변동성을 감당할 만큼 뚜렷하지 않아 현금을 유지한다. 놓친 상승 6.0%와 피한 하락 4.7%가 비슷해 기준을 바꿀 근거도 부족하다.",
+ "bull": [
+  "7일간 거래소에서 20,851 BTC가 순유출돼 매도 대기 물량이 줄었을 가능성이 있다.",
+  "추가 인상 기대와 ETF 연간 유출은 이미 알려져 일부 반영됐을 수 있다.",
+  "가격이 SMA200과 EMA50 부근에서 버티고 있다."
+ ],
+ "bear": [
+  "30일 -16.9%, 120일 평균 대비 -29.1%로 중기 추세가 약하다.",
+  "12월 31일 ETF가 3,234만 달러 순유출로 집계돼 수급 회복이 확인되지 않았다.",
+  "1월 연준 회의의 추가 인상 확률이 약 80%로 보도돼 위험자산에 부담이다.",
+  "급등 뒤 고점을 지키지 못하고 EMA20 아래로 내려왔다."
+ ],
+ "conflicts": [
+  "12월 31일 ETF 자금은 앞서 확인한 Farside 인용 보도는 순유입, SoSoValue 인용 보도는 3,234만 달러 순유출로 서로 다르다. 어느 쪽이 맞는지 확인하지 못했다."
+ ],
+ "analogs": [
+  "비슷한 과거 6건의 3일 뒤는 상승 4건, 하락 2건이지만 -21.7%가 포함돼 손실 꼬리가 크고 표본이 적다."
+ ],
+ "cash_case": "중기 추세와 수급이 함께 약하고, 1월 5일과 8일 지표 발표를 앞두고 있다. 돌파나 자금 유입을 확인한 뒤 들어가도 늦지 않다. 다만 급반등하면 초반 상승을 놓친다.",
+ "vs_algos": "고래·심리 에이전트는 긍정이지만 따르지 않는다. 거래소 순유출은 가격 반응으로 확인되지 않았고, 극단적 공포 매수는 검증에서 기각됐다. 기술·경제의 중립과는 결론이 비슷하다.",
+ "risks": [
+  "연휴의 얇은 거래로 위아래 급변동이 나올 수 있다.",
+  "양자내성 제안에 진전이 나오면 현금 상태에서 상승을 놓칠 수 있다.",
+  "고용이나 물가가 강하면 금리 부담이 커질 수 있다."
+ ],
+ "invalidation": [
+  "1월 4일까지 65,700,000원을 지키고 68,600,000원 위에서 4시간봉이 마감하면 매수를 검토한다.",
+  "4시간봉이 69,380,000원 위에서 마감하면 관망이 틀렸다고 보고 매수를 다시 검토한다.",
+  "1월 5일까지 미국 현물 ETF 순유입이 이틀 연속 1억 달러를 넘으면 수급을 긍정으로 고친다."
+ ],
+ "lessons_applied": [
+  "지난 조건을 뒤로 미루지 않고 그대로 두고 점검했다.",
+  "적은 표본의 결과로 확률을 크게 기울이지 않았다."
+ ],
+ "limits": [
+  "양자내성 제안의 진행 상황과 급등락 원인은 원문을 열지 못해 새로 확인하지 못했다.",
+  "ETF 수치는 SoSoValue를 옮긴 보도로만 봤고 발행 시각의 시간대가 없었다.",
+  "인상 확률은 12월 23일 기사 기준이며 최신값은 확인하지 못했다. 규제 소식은 제목만 봐서 판단에 쓰지 않았다."
+ ],
+ "decision": {
+  "action": "HOLD",
+  "confidence": 0.55,
+  "summary": "현금을 유지한다. 돌파와 ETF 연속 유입 조건이 모두 충족되지 않았고, 중기 약세와 추가 금리 인상 기대가 부담이다. 거래소 순유출은 긍정적이지만 가격으로 확인되지 않았다."
+ },
+ "predictions": [
+  {
+   "hours": 24,
+   "p_up": 0.49
+  },
+  {
+   "hours": 72,
+   "p_up": 0.49
+  }
+ ],
+ "news": [
+  {
+   "title": "Bitcoin Spot ETFs Recorded $32.34M Net Outflow on Dec 31, 2026",
+   "source": "KuCoin News (Odaily·SoSoValue 인용)",
+   "url": "https://www.kucoin.com/news/flash/bitcoin-spot-etfs-recorded-32-34m-net-outflow-on-dec-31-2026",
+   "published": null,
+   "topic": "미국 현물 비트코인 ETF 자금",
+   "key": true,
+   "note": "FBTC -2,566만, IBIT -668만 달러. 앞선 순유입 보도와 다름",
+   "read": true
+  },
+  {
+   "title": "Fed Rate Hike Expected in January 2027 as Inflation Persists",
+   "source": "Forbes",
+   "url": "https://www.forbes.com/sites/simonmoore/2026/12/23/markets-expect-fed-to-hike-again-on-jan-28/",
+   "published": 1798069680,
+   "topic": "연준 1월 금리 결정",
+   "key": true,
+   "note": "1월 26~27일 회의, 0.25%p 인상 확률 약 80%(CME 인용)",
+   "read": true
+  },
+  {
+   "title": "Week Ahead: US Jobs Report, ISM and Eurozone Inflation Open 2027 Trading",
+   "source": "FX Leaders",
+   "url": "https://www.fxleaders.com/news/2027/01/01/week-ahead-us-jobs-report-nfp-ism-eurozone-inflation/",
+   "published": 1798792943,
+   "topic": "연준 1월 금리 결정",
+   "key": true,
+   "note": "고용 1월 8일 13:30 GMT, 예상 +7만 명·실업률 4.1%. ISM 제조업 1월 5일",
+   "read": true
+  }
+ ],
+ "reviews": [],
+ "hypotheses": [],
+ "mode": "full",
+ "state": {
+  "rsi14": 49.08,
+  "ann_vol": 0.569,
+  "regime": "약세"
+ },
+ "schema": 1,
+ "id": "cl-20270102-0100-b26ff607",
+ "strategy_version": "i1",
+ "prompt_version": "p3",
+ "created": 1798820024,
+ "expires": 1798825424,
+ "started": 1798819959,
+ "cycle": 1798819200,
+ "brief_ts": 1798819365,
+ "price": 66208000.0,
+ "trigger": "scheduled",
+ "usage": {
+  "by": {
+   "claude-opus-5-6": {
+    "input": 8,
+    "output": 3952,
+    "cache_read": 244696,
+    "cache_write_1h": 12939,
+    "cache_write_5m": 0
+   },
+   "claude-haiku-5-5": {
+    "input": 4,
+    "output": 3534,
+    "cache_read": 4744,
+    "cache_write_1h": 0,
+    "cache_write_5m": 54776
+   }
+  },
+  "peak": 89169,
+  "input": 12,
+  "output": 7486,
+  "cache_read": 249440,
+  "cache_write_1h": 12939,
+  "cache_write_5m": 54776,
+  "searches": 4,
+  "fetches": 4,
+  "turns": 5,
+  "models": [
+   "claude-haiku-5-5",
+   "claude-opus-5-6"
+  ]
+ }
+}
