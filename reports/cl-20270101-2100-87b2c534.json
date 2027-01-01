@@ -1,0 +1,127 @@
+{
+ "market": "비트코인은 6,683만 원으로 지난 분석 뒤 0.1% 올랐다. 12월 31일 급등분은 대부분 되돌려졌고 6,660만~6,680만 원에서 횡보한다. RSI 54, 거래량은 평소의 0.6배로 방향성이 약하다. 120일 평균보다 29.1% 낮아 중기 약세다.",
+ "assessment": "지난 판단이 틀렸다고 볼 조건은 모두 충족되지 않았다. 4시간봉은 6,860만 원 위에서 새로 마감하지 못했고, ETF 순유입이 이틀 연속 1억 달러를 넘은 것도 확인되지 않았다. 남은 뉴스를 확인해 보니 양자내성 소식은 확정된 업그레이드가 아니라 제안 수정 단계다. 공매도 약 3.43억 달러 청산이 겹친 급등이라 지속적인 수요로 보기 어렵다. ETF는 12월 30일 5,320만 달러 순유입이지만 12월 전체는 15.1억 달러 순유출이다. 극단적 공포와 거래소 순유출은 하락 여력을 줄일 수 있으나 상승 신호로는 부족하다. 왕복 비용 0.22%를 감수할 우위가 없어 현금을 유지한다.",
+ "bull": [
+  "7일 동안 거래소에서 20,851 BTC가 순유출돼 매도 대기 물량이 줄었을 수 있다.",
+  "가격이 EMA20, EMA50, SMA200 위에 있고 급등을 되돌린 뒤에도 6,650만 원대를 지켰다.",
+  "양자내성 제안이 기존 서명을 계속 허용하고 옛 코인 동결 계획을 빼는 쪽으로 수정돼 장기 불확실성이 줄었다."
+ ],
+ "bear": [
+  "120일 평균보다 29.1%, 30일 전보다 16.9% 낮아 중기 약세가 이어진다.",
+  "미국 현물 ETF는 12월 21거래일 동안 15.1억 달러 순유출로 수급이 약하다.",
+  "12월 금리 인상과 5%대 10년물 금리가 위험자산에 부담이다.",
+  "급등 뒤 거래량이 0.6배로 줄어 추격 매수세가 확인되지 않는다."
+ ],
+ "conflicts": [
+  "급등 원인을 한 매체는 양자내성 제안 수정과 공매도 청산으로, 다른 매체는 특정 원인 없이 설명한다."
+ ],
+ "analogs": [
+  "비슷한 과거 6건의 3일 뒤는 상승 4건, 하락 2건이지만 한 건이 -21.7%라 손실 쪽 꼬리가 크다."
+ ],
+ "cash_case": "추세와 수급이 함께 확인되지 않았고 휴일이라 거래가 얇다. 현금은 급락을 피하고 돌파 확인 뒤 들어갈 여지를 남긴다. 대신 단순보유보다 2.7% 뒤처진 상태가 더 벌어질 수 있다.",
+ "vs_algos": "기술, 고래, 심리 에이전트는 긍정이지만 나는 중립이다. 중기 약세, ETF 월간 순유출, 적은 거래량을 더 무겁게 봤다. 극단적 공포 매수는 자체 연구에서도 기각됐다.",
+ "risks": [
+  "현금을 유지하는 동안 돌파가 나오면 상승을 놓친다.",
+  "연휴 뒤 금리나 지정학 소식으로 얇은 시장이 크게 움직일 수 있다."
+ ],
+ "invalidation": [
+  "4시간봉이 69,380,000원 위에서 마감하면 관망이 틀렸다고 보고 매수를 다시 검토한다.",
+  "1월 4일까지 65,700,000원을 지키고 68,600,000원 위에서 새로 4시간 마감하면 매수를 검토한다.",
+  "1월 5일까지 미국 현물 ETF 순유입이 이틀 연속 1억 달러를 넘으면 수급을 긍정으로 고친다."
+ ],
+ "lessons_applied": [
+  "기준을 뒤로 미루지 않고 지난 분석의 조건을 그대로 유지했다.",
+  "평가 표본이 6건뿐이라 놓친 상승 때문에 판단을 기울이지 않았다."
+ ],
+ "limits": [
+  "12월 31일 ETF 순유입 금액은 원문에서 확인하지 못했다.",
+  "양자내성 소식은 여러 매체를 모은 기사로 확인했으며 개발자 원문은 열지 않았다."
+ ],
+ "decision": {
+  "action": "HOLD",
+  "confidence": 0.56,
+  "summary": "현금을 유지한다. 양자내성 소식은 아직 제안 단계이고 급등에는 공매도 청산이 겹쳤다. ETF 수급과 거래량이 약하며 돌파 조건도 충족되지 않았다."
+ },
+ "predictions": [
+  {
+   "hours": 24,
+   "p_up": 0.5
+  },
+  {
+   "hours": 72,
+   "p_up": 0.5
+  }
+ ],
+ "news": [
+  {
+   "title": "Bitcoin Climbs Above $51K After Developers Revise Quantum Upgrade",
+   "source": "Particle",
+   "url": "https://particle.news/story/bitcoin-climbs-above-51k-after-developers-revise-quantum-upgrade",
+   "published": null,
+   "topic": "양자내성 업그레이드 합의와 급등락",
+   "key": true,
+   "note": "제안 수정 단계이며 활성화되지 않음. 공매도 약 3.43억 달러 청산",
+   "read": true
+  },
+  {
+   "title": "Bitcoin briefly tops $51,000 with US spot ETFs logging $53.2 million in net inflows",
+   "source": "Crypto Reporter (Farside 인용)",
+   "url": "https://www.crypto-reporter.com/news/bitcoin-briefly-tops-51000-with-us-spot-etfs-logging-53-2-million-in-net-inflows-134962/",
+   "published": 1798749000,
+   "topic": "미국 현물 비트코인 ETF 자금",
+   "key": true,
+   "note": "12월 30일 5,320만 달러 순유입, 12월 전체 15.1억 달러 순유출",
+   "read": true
+  }
+ ],
+ "reviews": [],
+ "hypotheses": [],
+ "mode": "light",
+ "state": {
+  "rsi14": 53.58,
+  "ann_vol": 0.567,
+  "regime": "약세"
+ },
+ "schema": 1,
+ "id": "cl-20270101-2100-87b2c534",
+ "strategy_version": "i1",
+ "prompt_version": "p3",
+ "created": 1798805619,
+ "expires": 1798811019,
+ "started": 1798805574,
+ "cycle": 1798804800,
+ "brief_ts": 1798804973,
+ "price": 66846000.0,
+ "trigger": "scheduled",
+ "usage": {
+  "by": {
+   "claude-opus-5-6": {
+    "input": 8,
+    "output": 2895,
+    "cache_read": 242664,
+    "cache_write_1h": 9548,
+    "cache_write_5m": 0
+   },
+   "claude-haiku-5-5": {
+    "input": 4,
+    "output": 1764,
+    "cache_read": 4493,
+    "cache_write_1h": 0,
+    "cache_write_5m": 15937
+   }
+  },
+  "peak": 86006,
+  "input": 12,
+  "output": 4659,
+  "cache_read": 247157,
+  "cache_write_1h": 9548,
+  "cache_write_5m": 15937,
+  "searches": 2,
+  "fetches": 2,
+  "turns": 5,
+  "models": [
+   "claude-haiku-5-5",
+   "claude-opus-5-6"
+  ]
+ }
+}
