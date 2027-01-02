@@ -1,0 +1,145 @@
+{
+ "market": "비트코인은 6,392만 원으로 지난 분석보다 0.3% 낮다. 30일 -19.1%의 약세 국면이며 RSI 36, 공포·탐욕 12다. 미국·이스라엘의 이란 공습이 재개됐고, 주말 파생 거래에서 WTI는 92달러, 브렌트는 99달러대였다. 정규 원유 선물은 한국시간 월요일 오전 8시에 다시 열린다.",
+ "assessment": "지난 판단을 뒤집을 조건은 하나도 충족되지 않았다. 4시간봉 종가는 6,381만 원으로 6,660만 원을 크게 밑돈다. 공습 재개는 이미 가격에 일부 반영됐고 이후 하락도 멈춘 편이지만, 반등도 없다. 새로 확인한 것은 걸프 석유 터미널 접안 금지와 카타르 항만 중단 보도로, 충격이 공급 차질로 번질 수 있다는 뜻이다. 원유 100달러 돌파는 제목으로만 봤고 얇은 주말 시장 가격일 수 있어 정규장 개장 전에는 무게를 낮춘다. 과매도 반등 가능성과 추가 급락 가능성이 비슷해 비용을 넘는 우위가 없다.",
+ "bull": [
+  "공습 재개 뒤 급락했지만 최근 4시간봉은 6,362만~6,410만 원에서 더 밀리지 않았다.",
+  "7일 거래소 순유입이 -13,781 BTC로 매도 대기 물량이 줄었을 수 있다.",
+  "공포·탐욕 12로 비관이 이미 크게 반영돼 휴전 소식이 나오면 반등 폭이 클 수 있다."
+ ],
+ "bear": [
+  "주말 파생 거래에서 WTI가 목요일 정산가보다 14% 높았다. 유가 상승은 물가와 금리 부담을 키운다.",
+  "걸프 석유 터미널 접안 금지와 카타르 항만 중단이 보도돼 공급 차질 위험이 커졌다.",
+  "가격이 EMA20·EMA50·SMA200 아래에 있고 7일, 30일 수익률이 모두 음수다.",
+  "최근 하루 거래소 순유입이 +4,076 BTC로 바뀌어 단기 매도 압력이 있을 수 있다."
+ ],
+ "conflicts": [
+  "주말 WTI 상승 폭이 Hyperliquid 약 14%, IG 약 8%로 달라 실제 충격은 정규장 개장 뒤에야 알 수 있다.",
+  "키프로스 공격은 미사일 공습이라는 제목과 미군이 요격했다는 제목이 엇갈린다. 본문은 확인하지 못했다."
+ ],
+ "analogs": [
+  "비슷한 과거 6건의 3일 뒤는 4건 상승, 2건 하락이지만 최근 사례(12월 1일)는 -10.4%였다. 표본이 작아 방향 근거로 쓰기 어렵다."
+ ],
+ "cash_case": "월요일 유가·주식 개장 충격을 피하고 확인 뒤 들어갈 수 있다. 대신 주말 휴전 소식에 급반등하면 놓친다. 지금까지 현금 구간의 비트코인 변화는 -2.5%였다.",
+ "vs_algos": "고래·심리 에이전트의 긍정과 다르다. 극단적 공포 매수는 검증에서 기각됐고 하루 순유입은 오히려 늘었다. 기술 분석가의 부정과는 결론이 비슷하지만 나는 월요일 개장 위험을 더 크게 본다.",
+ "risks": [
+  "휴전이나 협상 소식이 나오면 과매도 상태에서 급반등을 놓칠 수 있다.",
+  "월요일 원유가 급등해 열리고 주식이 밀리면 5일 저점 6,278만 원이 깨질 수 있다."
+ ],
+ "invalidation": [
+  "1월 5일까지 4시간봉이 66,600,000원 위에서 두 번 연속 마감하면 충격을 흡수한 것으로 보고 매수를 검토한다.",
+  "4시간봉이 69,380,000원 위에서 마감하면 관망이 틀렸다고 보고 매수를 다시 검토한다.",
+  "1월 6일까지 미국 현물 ETF 순유입이 이틀 연속 1억 달러를 넘으면 수급을 긍정으로 고친다."
+ ],
+ "lessons_applied": [
+  "극단적 공포만으로 사지 않는다는 기각된 연구 결과를 적용했다.",
+  "조건을 뒤로 미루지 않고 지난 기준과 기한을 그대로 유지했다."
+ ],
+ "limits": [
+  "CNBC 본문은 열리지 않았다. 이란·유가 본문은 StockAnalysis 1곳만 확인했고 AI 초안을 쓴 기사라고 밝히고 있다.",
+  "원유 100달러 돌파와 키프로스 공격은 제목만 봤다.",
+  "주말 유가는 거래가 얇은 파생 상품 가격이라 정규장과 다를 수 있다."
+ ],
+ "decision": {
+  "action": "HOLD",
+  "confidence": 0.6,
+  "summary": "현금을 유지한다. 가격이 더 밀리지는 않았지만 66,600,000원을 회복하지 못했고, 공급 차질 우려 속에 월요일 유가·주식 개장이 남아 있다. 과매도만으로는 매수 근거가 약하다."
+ },
+ "predictions": [
+  {
+   "hours": 24,
+   "p_up": 0.48
+  },
+  {
+   "hours": 72,
+   "p_up": 0.48
+  }
+ ],
+ "news": [
+  {
+   "title": "US and Israel resume war on Iran, oil jumps more than 10% in weekend trading",
+   "source": "StockAnalysis",
+   "url": "https://stockanalysis.com/news/us-israel-resume-iran-war-oil-jumps/",
+   "published": 1798889766,
+   "topic": "이란 공습 재개",
+   "key": true,
+   "note": "본문 확인. 주말 WTI 92.27달러, 브렌트 99.51달러, 비트코인 약 47,100달러(-3.6%)",
+   "read": true
+  },
+  {
+   "title": "Oil prices could top $100 again, analysts say, amid fresh U.S. strikes on Iran",
+   "source": "CNBC",
+   "url": "https://www.cnbc.com/2027/01/02/oil-prices-could-top-100-analysts-say-amid-new-us-strikes-on-iran.html",
+   "published": null,
+   "topic": "이란 공습 재개",
+   "key": false,
+   "note": "본문을 열지 못해 제목만 확인",
+   "read": true
+  },
+  {
+   "title": "US Intercepts Suspected Iranian Missile Heading Towards Cyprus",
+   "source": "Greek City Times",
+   "url": "https://greekcitytimes.com/2027/01/02/us-intercepts-iranian-missile-heading-towards-cyprus/",
+   "published": null,
+   "topic": "키프로스 영국군 기지 공격",
+   "key": false,
+   "note": "제목만 확인, 본문은 열지 않음",
+   "read": false
+  }
+ ],
+ "reviews": [
+  {
+   "ref": "cl-20261230-1700-1c61bbce",
+   "tag": "기타",
+   "lesson": "24시간 +4.69%는 놓쳤고 72시간 -2.20%는 피했다. 짧은 급등과 이어지는 추세를 나눠 보고, 급등 뒤 4시간봉 마감이 유지되는지 확인한다."
+  }
+ ],
+ "hypotheses": [],
+ "mode": "light",
+ "state": {
+  "rsi14": 35.88,
+  "ann_vol": 0.495,
+  "regime": "약세"
+ },
+ "schema": 1,
+ "id": "cl-20270103-0100-fcd42b7d",
+ "strategy_version": "i1",
+ "prompt_version": "p3",
+ "created": 1798906410,
+ "expires": 1798911810,
+ "started": 1798906365,
+ "cycle": 1798905600,
+ "brief_ts": 1798905774,
+ "price": 63917000.0,
+ "trigger": "scheduled",
+ "usage": {
+  "by": {
+   "claude-opus-5-6": {
+    "input": 8,
+    "output": 3481,
+    "cache_read": 242654,
+    "cache_write_1h": 10102,
+    "cache_write_5m": 0
+   },
+   "claude-haiku-5-5": {
+    "input": 8,
+    "output": 3461,
+    "cache_read": 18849,
+    "cache_write_1h": 0,
+    "cache_write_5m": 16239
+   }
+  },
+  "peak": 86338,
+  "input": 16,
+  "output": 6942,
+  "cache_read": 261503,
+  "cache_write_1h": 10102,
+  "cache_write_5m": 16239,
+  "searches": 2,
+  "fetches": 2,
+  "turns": 6,
+  "models": [
+   "claude-haiku-5-5",
+   "claude-opus-5-6"
+  ]
+ }
+}
