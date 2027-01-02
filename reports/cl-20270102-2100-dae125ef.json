@@ -1,0 +1,149 @@
+{
+ "market": "이란 공습이 나탄즈 핵시설로 넓어졌지만 비트코인은 지난 분석보다 0.7% 오른 64,125,000원이다. 국면은 약세이고 RSI 33의 과매도다. 12월 28~31일 미국 현물 ETF는 1억 5,590만 달러 순유입이었으나 마지막 날은 3,240만 달러 순유출이었다. 이번 주 ISM과 고용 발표가 예정돼 있다.",
+ "assessment": "지난 판단의 무효 조건은 하나도 충족되지 않았다. 4시간 종가는 66,600,000원을 넘지 못했고, ETF가 이틀 연속 1억 달러 넘게 들어온 날도 없다. 확전 소식에도 저점이 더 밀리지 않은 것은 악재가 일부 반영됐다는 뜻일 수 있다. 다만 주말의 얇은 거래에서 나온 0.7% 반등이라 확인으로 보기 어렵다. 공습 충격은 월요일 유가와 주식이 열려야 제대로 평가된다. 과매도와 극단적 공포만으로 사는 전략은 자체 검증에서도 기각됐다. 기대 우위가 왕복 비용 0.22%와 급변 위험을 넘는다고 볼 근거가 부족하다.",
+ "bull": [
+  "나탄즈 공습 소식이 이어졌는데도 가격은 지난 분석보다 0.7% 높다. 악재가 일부 반영됐을 수 있다.",
+  "12월 28~31일 미국 현물 ETF는 합계 1억 5,590만 달러 순유입으로, 12월 전체 순유출 흐름보다 나아졌다.",
+  "7일 거래소 순유입이 -13,781 BTC이고 RSI 33, 공포·탐욕 12로 매도가 많이 진행된 상태다."
+ ],
+ "bear": [
+  "이스라엘군이 나탄즈를 대규모로 공습 중이라고 밝혀 확전과 추가 보복 위험이 커졌다.",
+  "가격이 EMA20, EMA50, SMA200 아래에 있고 깨진 65,700,000원 지지를 회복하지 못했다.",
+  "12월 31일 ETF는 3,240만 달러 순유출이고 12월 전체로는 약 15억 4천만 달러 순유출이다.",
+  "최근 하루 거래소로 4,076 BTC가 순유입돼 단기 매도 물량이 늘었을 수 있다."
+ ],
+ "conflicts": [
+  "12월 31일 ETF 자금: Farside와 crypto.news는 3,240만 달러 순유출인데 KuCoin 속보 제목은 순유입이라고 한다. KuCoin 본문은 열지 않았고 앞의 두 곳을 따랐다."
+ ],
+ "analogs": [
+  "비슷한 과거 6건의 3일 뒤는 4건 상승, 2건 하락이지만 -10.4%도 있어 표본이 적고 편차가 크다."
+ ],
+ "cash_case": "현금은 월요일 유가·주식 개장 때의 급변을 피하게 해 준다. 대신 과매도 반등을 놓칠 수 있다. 지금까지 놓친 상승 6.9%보다 피한 하락 8.5%가 조금 컸지만 표본이 적어 근거로 크게 쓰지 않는다.",
+ "vs_algos": "기술·경제의 중립과는 결론이 비슷하다. 고래·심리의 긍정과는 다르다. 최근 하루는 거래소 순유입으로 돌아섰고, 극단적 공포 매수는 검증에서 기각됐기 때문이다.",
+ "risks": [
+  "휴전이나 협상 소식이 나오면 과매도 상태라 빠르게 반등해 상승을 놓칠 수 있다.",
+  "월요일 유가 급등과 주식 하락이 겹치면 63,000,000원대 저점이 깨질 수 있다.",
+  "1월 8일 미국 고용 발표가 금리 인상 기대를 바꿀 수 있다."
+ ],
+ "invalidation": [
+  "1월 5일까지 4시간봉이 66,600,000원 위에서 두 번 연속 마감하면 충격을 흡수한 것으로 보고 매수를 검토한다.",
+  "4시간봉이 69,380,000원 위에서 마감하면 관망이 틀렸다고 보고 매수를 다시 검토한다.",
+  "1월 6일까지 미국 현물 ETF 순유입이 이틀 연속 1억 달러를 넘으면 수급을 긍정으로 고친다."
+ ],
+ "lessons_applied": [
+  "한두 번의 하락 회피에 기대지 않고 확률을 50% 가까이에 두었다.",
+  "기존 무효 조건의 가격과 날짜를 뒤로 미루지 않고 그대로 유지했다."
+ ],
+ "limits": [
+  "나탄즈 기사는 본문에 시간대가 없어 발행 시각을 비웠고, 피해 규모와 방사능 여부는 확인하지 못했다.",
+  "주말이라 유가·주식·국채의 공습 이후 반응을 볼 수 없다.",
+  "경제 일정은 기사 1곳의 요약으로 확인했고 연준·노동통계국 원문은 열지 않았다."
+ ],
+ "decision": {
+  "action": "HOLD",
+  "confidence": 0.57,
+  "summary": "현금을 유지한다. 나탄즈 공습에도 가격이 더 밀리지 않은 점은 긍정적이지만, 깨진 지지를 회복하지 못했고 월요일 유가·주식 반응이 남아 있다. 66,600,000원 위 4시간 마감이 두 번 이어지면 매수를 검토한다."
+ },
+ "predictions": [
+  {
+   "hours": 24,
+   "p_up": 0.49
+  },
+  {
+   "hours": 72,
+   "p_up": 0.48
+  }
+ ],
+ "news": [
+  {
+   "title": "IDF says it is carrying out extensive strikes on Iran's Natanz nuclear facility",
+   "source": "The Times of Israel",
+   "url": "https://www.timesofisrael.com/liveblog_entry/idf-says-it-is-carrying-out-extensive-strikes-on-irans-natanz-nuclear-facility/",
+   "published": null,
+   "topic": "이란 공습 재개",
+   "key": true,
+   "note": "본문 확인. 이스라엘군이 나탄즈 대규모 공습을 발표. 시간대 표시 없음",
+   "read": true
+  },
+  {
+   "title": "Bitcoin ETFs draw $156m as December outflows top $1.5b",
+   "source": "crypto.news",
+   "url": "https://crypto.news/bitcoin-etfs-weekly-inflows-december-2026-fidelity/",
+   "published": 1798876800,
+   "topic": "미국 현물 ETF 자금",
+   "key": true,
+   "note": "본문 확인. 12/28~31 +1억 5,590만 달러, 12/31 -3,240만 달러",
+   "read": true
+  },
+  {
+   "title": "Bitcoin ETF Flow (US$m)",
+   "source": "Farside Investors",
+   "url": "https://farside.co.uk/btc/",
+   "published": null,
+   "topic": "미국 현물 ETF 자금",
+   "key": true,
+   "note": "일별 숫자가 crypto.news와 일치",
+   "read": true
+  },
+  {
+   "title": "Week Ahead: US Jobs Report, ISM and Eurozone Inflation Open 2027 Trading",
+   "source": "FX Leaders",
+   "url": "https://www.fxleaders.com/news/2027/01/01/week-ahead-us-jobs-report-nfp-ism-eurozone-inflation/",
+   "published": null,
+   "topic": "미국 경제 일정",
+   "key": false,
+   "note": "1/5 ISM 제조업, 1/8 고용(예상 +7만 명). 본문에는 날짜만 표시",
+   "read": true
+  }
+ ],
+ "reviews": [],
+ "hypotheses": [],
+ "mode": "full",
+ "state": {
+  "rsi14": 33.04,
+  "ann_vol": 0.498,
+  "regime": "약세"
+ },
+ "schema": 1,
+ "id": "cl-20270102-2100-dae125ef",
+ "strategy_version": "i1",
+ "prompt_version": "p3",
+ "created": 1798892033,
+ "expires": 1798897433,
+ "started": 1798891961,
+ "cycle": 1798891200,
+ "brief_ts": 1798890798,
+ "price": 64125000.0,
+ "trigger": "scheduled",
+ "usage": {
+  "by": {
+   "claude-opus-5-6": {
+    "input": 8,
+    "output": 3980,
+    "cache_read": 245630,
+    "cache_write_1h": 12201,
+    "cache_write_5m": 0
+   },
+   "claude-haiku-5-5": {
+    "input": 4,
+    "output": 4472,
+    "cache_read": 4631,
+    "cache_write_1h": 0,
+    "cache_write_5m": 67277
+   }
+  },
+  "peak": 88912,
+  "input": 12,
+  "output": 8452,
+  "cache_read": 250261,
+  "cache_write_1h": 12201,
+  "cache_write_5m": 67277,
+  "searches": 4,
+  "fetches": 4,
+  "turns": 5,
+  "models": [
+   "claude-haiku-5-5",
+   "claude-opus-5-6"
+  ]
+ }
+}
