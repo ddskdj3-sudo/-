@@ -1,0 +1,140 @@
+{
+ "market": "비트코인은 64,277,000원으로 지난 분석보다 3.0% 내렸다. 미국의 이란 공습 임박 보도에 급락했고, 이후 트럼프 대통령이 미국·이스라엘의 공습 개시를 밝혔다. 야후 화면의 미국 증시는 약 0.9% 하락, 10년물 금리는 5.20%였다. 미국 시장은 닫혀 있어 주식과 ETF의 본격적인 반응은 다음 거래일에야 보인다. 국내 시세는 거래량이 늘며 단기 평균과 200봉 평균 아래로 내려왔다.",
+ "assessment": "지난 조건 세 가지를 먼저 확인했다. 68,600,000원과 69,380,000원 위 마감은 없었고, 65,700,000원 지지는 깨졌다. ETF 이틀 연속 1억 달러 유입도 확인되지 않아 매수 조건은 모두 미충족이다. 하락의 상당 부분은 공습이 확인되기 전 보도 단계에서 나왔으므로 악재 일부는 이미 가격에 반영됐을 수 있다. 공포 지수 19와 거래소 순유출도 반등 여지를 준다. 그러나 보복 범위와 유가 반응을 아직 알 수 없고, 금리가 높아 유가 충격이 긴축 우려로 번질 수 있다. 극단적 공포 뒤 매수 가설도 검증에서 기각됐다. 비용을 감수하고 첫 반등을 추격할 근거가 약해 현금을 유지한다.",
+ "bull": [
+  "급락이 공습 확인 전에 시작돼 악재 일부는 선반영됐을 수 있다.",
+  "15분 동안 롱 1억 달러 이상이 청산됐다는 보도가 있어 단기 매도 압력이 일부 풀렸을 수 있다.",
+  "7일 거래소 순유출 20,851 BTC와 공포 지수 19는 반등에 우호적일 수 있다."
+ ],
+ "bear": [
+  "65,700,000원 지지가 거래량 2.6배와 함께 무너졌고 가격이 주요 단기 평균 아래에 있다.",
+  "이란의 보복과 에너지 시설·해운 피해에 따라 주말에 추가 충격이 나올 수 있다.",
+  "10년물 금리가 5%를 넘고 추가 인상 기대가 있어 유가 상승은 위험자산에 부담이다.",
+  "12월 ETF 순유출 이후 수급이 돌아섰다는 확인이 없다."
+ ],
+ "conflicts": [
+  "저점은 토큰포스트가 약 47,500달러, 다른 화면 시세는 47,200달러 안팎으로 다르며 화면 시세의 시각은 확인되지 않았다.",
+  "10년물 금리는 제공 자료 5.06%, 야후 화면 5.20%로 다르다. 기준 시각 차이일 수 있으나 확인하지 못했다."
+ ],
+ "analogs": [
+  "비슷한 과거 6건의 3일 뒤는 상승 4건, 하락 2건이지만 범위가 -10.4%~+9.9%로 넓어 방향 근거로는 약하다."
+ ],
+ "cash_case": "현금은 이번 3% 하락을 피했고 주말 전쟁 소식에 따른 급변동도 피한다. 대신 긴장이 빨리 풀리면 반등 초입을 놓칠 수 있다. 지금은 확인을 기다리는 비용이 더 작다고 본다.",
+ "vs_algos": "기술·경제의 중립과는 비슷하지만 고래·심리의 긍정과는 다르다. 거래소 유출과 공포만으로는 지지선 이탈과 진행 중인 공습 위험을 상쇄하기 어렵다고 봤다.",
+ "risks": [
+  "휴전이나 공습 조기 종료 소식에 급반등하면 상승을 놓친다.",
+  "보복 확대와 유가 급등으로 64,000,000원 아래 추가 매도가 나올 수 있다.",
+  "주말의 얇은 거래로 가격이 양방향으로 과장될 수 있다."
+ ],
+ "invalidation": [
+  "1월 5일까지 4시간봉이 66,600,000원 위에서 두 번 연속 마감하면 충격을 흡수한 것으로 보고 매수를 검토한다.",
+  "4시간봉이 69,380,000원 위에서 마감하면 관망이 틀렸다고 보고 매수를 다시 검토한다.",
+  "1월 6일까지 미국 현물 ETF 순유입이 이틀 연속 1억 달러를 넘으면 수급을 긍정으로 고친다."
+ ],
+ "lessons_applied": [
+  "극단적 공포만으로 사지 않고 가격 회복을 확인한다.",
+  "현금 판단의 최근 성과는 표본이 적고 기간이 겹치므로 확신도를 높이지 않는다."
+ ],
+ "limits": [
+  "CNN 원문은 접근이 제한돼 건너뛰었다. 공습 규모와 기간, 호르무즈 상황은 확인하지 못했다.",
+  "공습 뒤의 유가와 ETF 자금 수치, 미국 정부의 공식 원문은 확인하지 못했다.",
+  "연준과 한국 법안은 검색 제목만 봤고 새 핵심 근거로 쓰지 않았다."
+ ],
+ "decision": {
+  "action": "HOLD",
+  "confidence": 0.6,
+  "summary": "현금을 유지한다. 이란 공습 재개로 65,700,000원 지지가 거래량과 함께 깨졌고 보복과 유가 위험이 남아 있다. 일부 선반영과 거래소 순유출은 긍정적이지만 가격 회복으로 확인되지 않았다."
+ },
+ "predictions": [
+  {
+   "hours": 24,
+   "p_up": 0.48
+  },
+  {
+   "hours": 72,
+   "p_up": 0.48
+  }
+ ],
+ "news": [
+  {
+   "title": "US and Israel launch major new round of strikes on Iran, raising prospect of renewed market disruption",
+   "source": "Yahoo Finance",
+   "url": "https://finance.yahoo.com/economy/article/us-and-israel-launch-major-new-round-of-strikes-on-iran-raising-prospect-of-renewed-market-disruption-234021853.html",
+   "published": 1798846800,
+   "topic": "이란 공습 재개",
+   "key": true,
+   "note": "본문 확인. 트럼프가 공습 개시를 밝혔고 이스라엘에서 보복 경보가 울렸다. 기간은 나오지 않았다.",
+   "read": true
+  },
+  {
+   "title": "Bitcoin Falls Below $48,000 as Traders Face Liquidations",
+   "source": "TokenPost",
+   "url": "https://www.tokenpost.com/news/investing/85204",
+   "published": 1798840831,
+   "topic": "비트코인 급락",
+   "key": true,
+   "note": "본문 확인. 저점 약 47,500달러, 원인은 미국·이란 긴장 우려.",
+   "read": true
+  },
+  {
+   "title": "Bitcoin Slips Under $48K After Reports of Imminent US Strikes on Iran; $100M+ in Longs Liquidated",
+   "source": "Phemex News",
+   "url": "https://phemex.com/news/article/bitcoin-slips-under-48k-after-reports-of-imminent-us-strikes-on-iran-100m-in-longs-liquidated-108282",
+   "published": null,
+   "topic": "비트코인 급락",
+   "key": true,
+   "note": "본문 확인. 15분간 롱 1억 달러 이상 청산. 시간대 표시가 없어 발행 시각은 비웠다.",
+   "read": true
+  }
+ ],
+ "reviews": [],
+ "hypotheses": [],
+ "mode": "full",
+ "state": {
+  "rsi14": 36.9,
+  "ann_vol": 0.512,
+  "regime": "약세"
+ },
+ "schema": 1,
+ "id": "cl-20270102-0900-198e2c10",
+ "strategy_version": "i1",
+ "prompt_version": "p3",
+ "created": 1798848819,
+ "expires": 1798854219,
+ "started": 1798848762,
+ "cycle": 1798848000,
+ "brief_ts": 1798848176,
+ "price": 64277000.0,
+ "trigger": "scheduled",
+ "usage": {
+  "by": {
+   "claude-opus-5-6": {
+    "input": 8,
+    "output": 4048,
+    "cache_read": 246614,
+    "cache_write_1h": 14733,
+    "cache_write_5m": 0
+   },
+   "claude-haiku-5-5": {
+    "input": 4,
+    "output": 5126,
+    "cache_read": 4669,
+    "cache_write_1h": 0,
+    "cache_write_5m": 33668
+   }
+  },
+  "peak": 91197,
+  "input": 12,
+  "output": 9174,
+  "cache_read": 251283,
+  "cache_write_1h": 14733,
+  "cache_write_5m": 33668,
+  "searches": 4,
+  "fetches": 4,
+  "turns": 5,
+  "models": [
+   "claude-haiku-5-5",
+   "claude-opus-5-6"
+  ]
+ }
+}
