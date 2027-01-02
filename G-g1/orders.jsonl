@@ -1,0 +1,2 @@
+{"id": 1, "key": "g1:1798833600:SHORT", "ts": 1798848167.270851, "status": "NEW", "want": "SHORT", "why": "[[\"장기 추세\", true, \"SMA600 67,145 USDT보다 아래 → 숏만 검토\"], [\"하단 이탈\", true, \"종가 47,355 USDT / 직전 20봉 저점 47,660 USDT\"]]"}
+{"id": 2, "key": "g1:1798833600:SHORT", "ts": 1798848169.2717953, "status": "FILLED", "want": "SHORT", "why": ""}
